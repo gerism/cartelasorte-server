@@ -1,31 +1,27 @@
-SERVIDOR DO JOGO - CARTELA DA SORTE (um por comprador)
-======================================================
-Node + Express + Socket.io + Postgres. A página do jogador fica em public/index.html
-e abre no endereço raiz do servidor (https://SEU-DOMINIO).
+SERVIDOR CARTELA DA SORTE (um só para todos os ADMs)
+====================================================
+Cada ADM cria a própria conta no app (usuário + senha).
+O link do jogo de cada ADM é: https://SEU-DOMINIO/usuario
 
-RAILWAY (para cada comprador)
------------------------------
-1. Crie um projeto novo e suba esta pasta (GitHub ou "railway up").
-2. No mesmo projeto: New -> Database -> PostgreSQL.
-3. No serviço do jogo, aba Variables:
-     DATABASE_URL = ${{Postgres.DATABASE_URL}}
-     ADM_SENHA    = (senha que o comprador vai usar no app ADM)
-4. Settings -> Networking -> Generate Domain.
-As tabelas são criadas sozinhas na primeira vez que o servidor sobe.
+VARIÁVEIS NO RAILWAY
+--------------------
+DATABASE_URL          = ${{Postgres.DATABASE_URL}}
+ADMIN_SENHA           = sua senha do painel de dono
+TRIAL_DIAS            = 7        (dias de teste grátis)
+VALOR_ASSINATURA      = 49.90    (mensalidade)
+DIAS_ASSINATURA       = 30
+MP_TOKEN_ASSINATURA   = seu Access Token do Mercado Pago (Pix automático da mensalidade)
+PIX_ASSINATURA_CHAVE  = sua chave Pix (para quem pagar direto)
+WHATSAPP_SUPORTE      = seu WhatsApp com DDD (ex: 37999999999)
 
-PIX AUTOMÁTICO
+PAINEL DO DONO
 --------------
-O ADM escolhe o banco no app (Config -> Pagamento) e cola as credenciais.
-O servidor confere os Pix pendentes a cada 20 segundos, então funciona mesmo
-sem webhook. Para confirmar mais rápido, configure o webhook no painel do banco:
-  Mercado Pago e PagBank: não precisa, o servidor já manda o endereço em cada Pix
-  Asaas: https://SEU-DOMINIO/webhook/asaas  (evento de pagamento recebido)
-  Efí:   opcional (precisa de mTLS); a consulta a cada 20s já resolve
+https://SEU-DOMINIO/admin?senha=SUA_ADMIN_SENHA
+Lista todas as contas, quanto cada uma vendeu, e tem botões:
++30 dias, Nova senha (se o ADM esquecer) e Bloquear.
 
-TESTAR NO PC
-------------
-Precisa de um Postgres. Com ele rodando:
-set DATABASE_URL=postgresql://usuario:senha@localhost:5432/cartela
-set ADM_SENHA=123
-npm install
-npm start
+PIX DOS JOGADORES
+-----------------
+Cada ADM configura o Pix dele no app (manual ou automático: Mercado Pago,
+Efí, Asaas, PagBank). O dinheiro vai direto para o ADM.
+Webhook do Asaas (opcional): https://SEU-DOMINIO/webhook/asaas

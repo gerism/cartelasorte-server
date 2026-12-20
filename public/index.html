@@ -241,7 +241,9 @@ a.lnk{color:var(--ouro2);font-weight:800}
 <script src="/socket.io/socket.io.js"></script>
 <script>
 // ================== ESTADO ==================
-var CFG = {}, TOKEN = localStorage.getItem('cs_token') || '', EU = null, SOCK = null;
+var SLUG = (location.pathname.split('/')[1] || '').toLowerCase();
+var CHAVE_TOKEN = 'cs_token_' + SLUG;
+var CFG = {}, TOKEN = localStorage.getItem(CHAVE_TOKEN) || '', EU = null, SOCK = null, VENDAS_OK = true;
 var SORTEIOS = [];                 // sorteios ativos
 var PEND = 0;                      // compras pendentes (sino)
 var compra = { sorteioId: null, modo: 'escolher', cartelas: [['', '', '', '']], pacote: 1 };
@@ -257,7 +259,7 @@ function hora(d){ return new Date(d).toLocaleTimeString('pt-BR', { timeZone: 'Am
 function so(s){ return String(s || '').replace(/\D/g, ''); }
 function toast(m, e){ var t = $('toast'); t.textContent = m; t.className = 'toast' + (e ? ' err' : ''); t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(function(){ t.style.display = 'none'; }, 3200); }
 function api(met, url, body){
-  return fetch(url, { method: met, headers: { 'Content-Type': 'application/json', 'x-token': TOKEN }, body: body ? JSON.stringify(body) : undefined })
+  return fetch(url, { method: met, headers: { 'Content-Type': 'application/json', 'x-token': TOKEN, 'x-conta': SLUG }, body: body ? JSON.stringify(body) : undefined })
     .then(function(r){ return r.json().catch(function(){ return { ok: false, erro: 'Erro de conexão' }; }).then(function(d){ d._status = r.status; return d; }); })
     .catch(function(){ return { ok: false, erro: 'Sem conexão com a internet' }; });
 }
@@ -365,7 +367,7 @@ function formCadastro(entrar){
     '<p class="muted" style="text-align:center">Já tem cadastro? <a class="lnk" href="javascript:abrirModal(formCadastro(true))">Entrar</a></p>';
 }
 function posLogin(d){
-  TOKEN = d.token; EU = d.jogador; localStorage.setItem('cs_token', TOKEN);
+  TOKEN = d.token; EU = d.jogador; localStorage.setItem(CHAVE_TOKEN, TOKEN);
   if (SOCK) SOCK.emit('jogador', TOKEN);
   fecharModal(); toast('✅ Bem-vindo, ' + EU.nome.split(' ')[0] + '!');
   atualizarPend();
@@ -379,12 +381,13 @@ function cadastrar(){
 function entrar(){
   api('POST', '/api/login', { cpf: $('lCpf').value, telefone: $('lTel').value }).then(function(d){ if (!d.ok) return toast('❌ ' + d.erro, true); posLogin(d); });
 }
-function sair(){ TOKEN = ''; EU = null; PEND = 0; localStorage.removeItem('cs_token'); toast('Você saiu.'); ir('inicio'); }
+function sair(){ TOKEN = ''; EU = null; PEND = 0; localStorage.removeItem(CHAVE_TOKEN); toast('Você saiu.'); ir('inicio'); }
 
 // ================== COMPRAR ==================
 function tComprar(){
   topo(true, true); nav('comprar');
   var abertos = SORTEIOS.filter(function(x){ return x.status === 'aberto'; });
+  if (!VENDAS_OK) { $('app').innerHTML = '<div class="faixa"><h1>🛒 Comprar Cartela</h1></div><div class="card vazio"><span class="e">⏳</span>As vendas estão temporariamente indisponíveis.</div>'; return; }
   if (!abertos.length) { $('app').innerHTML = '<div class="faixa"><h1>🛒 Comprar Cartela</h1></div><div class="card vazio"><span class="e">⏳</span>Nenhum sorteio com vendas abertas agora.</div>'; return; }
   if (!abertos.find(function(x){ return x.id === compra.sorteioId; })) compra.sorteioId = abertos[0].id;
   var s = abertos.find(function(x){ return x.id === compra.sorteioId; });
@@ -471,7 +474,7 @@ function finalizarCompra(){
   var b = $('btnComprar'); b.disabled = true; b.textContent = '⏳ Reservando...';
   api('POST', '/api/compras', corpo).then(function(d){
     b.disabled = false; b.innerHTML = '💠 Pagar com Pix ›';
-    if (d._status === 401) { TOKEN = ''; localStorage.removeItem('cs_token'); return pedirLogin(finalizarCompra); }
+    if (d._status === 401) { TOKEN = ''; localStorage.removeItem(CHAVE_TOKEN); return pedirLogin(finalizarCompra); }
     if (!d.ok) { toast('❌ ' + d.erro, true); if (d.ocupado && compra.modo === 'escolher') compra.cartelas.forEach(function(_, i){ conferir(i); }); return; }
     compra.cartelas = [['', '', '', '']];
     PEND++; ir('pagamento/' + d.compra.id);
@@ -793,7 +796,7 @@ function carregarSorteios(){
 function conectarSocket(){
   if (typeof io === 'undefined') return;
   SOCK = io({ transports: ['websocket', 'polling'] });
-  SOCK.on('connect', function(){ if (TOKEN) SOCK.emit('jogador', TOKEN); if (aoVivoId && location.hash.indexOf('aovivo') >= 0) SOCK.emit('entrar_sorteio', aoVivoId); });
+  SOCK.on('connect', function(){ SOCK.emit('entrar_conta', SLUG); if (TOKEN) SOCK.emit('jogador', TOKEN); if (aoVivoId && location.hash.indexOf('aovivo') >= 0) SOCK.emit('entrar_sorteio', aoVivoId); });
   SOCK.on('sorteios_mudou', function(){
     carregarSorteios().then(function(){
       var r = (location.hash || '#inicio').slice(1).split('/')[0];
@@ -801,7 +804,7 @@ function conectarSocket(){
       if (r === 'aovivo') { var s = SORTEIOS.find(function(x){ return x.id === aoVivoId; }); if (!s || (s.status !== 'ao_vivo' && SORTEIOS.some(function(x){ return x.status === 'ao_vivo'; }))) tAoVivo(); }
     });
   });
-  SOCK.on('config_mudou', function(){ api('GET', '/api/config').then(function(d){ if (d.ok) { CFG = d.config; document.title = CFG.nome; } }); });
+  SOCK.on('config_mudou', function(){ api('GET', '/api/config').then(function(d){ if (d.ok) { CFG = d.config; VENDAS_OK = d.vendasLiberadas !== false; document.title = CFG.nome; } }); });
   SOCK.on('sorteio', function(s){ if (s.id === aoVivoId) { SV = s; if (location.hash.indexOf('aovivo') >= 0) desenharAoVivo(); } });
   SOCK.on('numero_sorteado', function(r){
     if (location.hash.indexOf('aovivo') >= 0) { desenharAoVivo(true); mostrarNumero(r); }
@@ -818,7 +821,8 @@ function conectarSocket(){
   SOCK.on('voce_ganhou', function(g){ setTimeout(function(){ toast('🎉 Sua cartela ' + g.cartela + ' ganhou o ' + g.premio.ordem + 'º prêmio!'); }, 7500); });
 }
 Promise.all([api('GET', '/api/config'), carregarSorteios()]).then(function(r){
-  if (r[0].ok) CFG = r[0].config;
+  if (!r[0].ok) { $('topo').innerHTML = ''; $('nav').parentNode.style.display = 'none'; $('app').innerHTML = '<div class="card vazio" style="margin-top:60px"><span class="e">🍀</span>' + esc(r[0].erro || 'Jogo não encontrado') + '</div>'; return; }
+  CFG = r[0].config; VENDAS_OK = r[0].vendasLiberadas !== false;
   document.title = CFG.nome || 'Cartela da Sorte';
   if (CFG.corPrincipal) document.documentElement.style.setProperty('--verm', CFG.corPrincipal);
   conectarSocket(); carregarMeusNumeros(); rota();
