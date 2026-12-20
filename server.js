@@ -964,7 +964,7 @@ app.get('/admin', dono, wrap(async (req, res) => {
   <button class="v" onclick="p('${c.bloqueado ? 'desbloquear' : 'bloquear'}',${c.id})">${c.bloqueado ? 'Desbloquear' : 'Bloquear'}</button></td></tr>`).join('')}</table>
   <script>var S=${JSON.stringify(String(req.query.senha || ''))};
   function p(a,id,b){fetch('/admin/contas/'+id+'/'+a,{method:'POST',headers:{'Content-Type':'application/json','x-senha':S},body:JSON.stringify(b||{})}).then(r=>r.json()).then(d=>d.ok?location.reload():alert(d.erro))}
-  function salvarDono(){fetch('/admin/config',{method:'POST',headers:{'Content-Type':'application/json','x-senha':S},body:JSON.stringify({valorAssinatura:d_valor.value.replace(/\./g,'').replace(',','.'),trialDias:d_trial.value,diasAssinatura:d_dias.value,chavePix:d_pix.value,whatsapp:d_wpp.value,mpToken:d_mp.value})}).then(r=>r.json()).then(d=>{if(d.ok){alert('Valores salvos!');location.reload()}else alert(d.erro)})}
+  function salvarDono(){fetch('/admin/config',{method:'POST',headers:{'Content-Type':'application/json','x-senha':S},body:JSON.stringify({valorAssinatura:d_valor.value.split('.').join('').replace(',','.'),trialDias:d_trial.value,diasAssinatura:d_dias.value,chavePix:d_pix.value,whatsapp:d_wpp.value,mpToken:d_mp.value})}).then(r=>r.json()).then(d=>{if(d.ok){alert('Valores salvos!');location.reload()}else alert(d.erro)})}
   function ns(id){var s=prompt('Nova senha para essa conta (mínimo 6):');if(s)p('senha',id,{senha:s})}</script>`);
 }));
 app.post('/admin/config', dono, wrap(async (req, res) => {
