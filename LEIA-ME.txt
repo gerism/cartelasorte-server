@@ -1,0 +1,31 @@
+SERVIDOR DO JOGO - CARTELA DA SORTE (um por comprador)
+======================================================
+Node + Express + Socket.io + Postgres. A página do jogador fica em public/index.html
+e abre no endereço raiz do servidor (https://SEU-DOMINIO).
+
+RAILWAY (para cada comprador)
+-----------------------------
+1. Crie um projeto novo e suba esta pasta (GitHub ou "railway up").
+2. No mesmo projeto: New -> Database -> PostgreSQL.
+3. No serviço do jogo, aba Variables:
+     DATABASE_URL = ${{Postgres.DATABASE_URL}}
+     ADM_SENHA    = (senha que o comprador vai usar no app ADM)
+4. Settings -> Networking -> Generate Domain.
+As tabelas são criadas sozinhas na primeira vez que o servidor sobe.
+
+PIX AUTOMÁTICO
+--------------
+O ADM escolhe o banco no app (Config -> Pagamento) e cola as credenciais.
+O servidor confere os Pix pendentes a cada 20 segundos, então funciona mesmo
+sem webhook. Para confirmar mais rápido, configure o webhook no painel do banco:
+  Mercado Pago e PagBank: não precisa, o servidor já manda o endereço em cada Pix
+  Asaas: https://SEU-DOMINIO/webhook/asaas  (evento de pagamento recebido)
+  Efí:   opcional (precisa de mTLS); a consulta a cada 20s já resolve
+
+TESTAR NO PC
+------------
+Precisa de um Postgres. Com ele rodando:
+set DATABASE_URL=postgresql://usuario:senha@localhost:5432/cartela
+set ADM_SENHA=123
+npm install
+npm start

@@ -1,0 +1,117 @@
+// db.js - conexão e criação das tabelas
+const { Pool } = require('pg');
+
+const url = process.env.DATABASE_URL;
+const pool = new Pool({
+  connectionString: url,
+  ssl: url && !/localhost|127\.0\.0\.1|\/tmp|railway\.internal/.test(url) ? { rejectUnauthorized: false } : false,
+});
+
+const q = (text, params) => pool.query(text, params);
+
+async function initDb() {
+  await q(`
+    CREATE TABLE IF NOT EXISTS config (
+      chave TEXT PRIMARY KEY,
+      valor JSONB
+    );
+
+    CREATE TABLE IF NOT EXISTS midias (
+      id SERIAL PRIMARY KEY,
+      mime TEXT NOT NULL,
+      dados BYTEA NOT NULL,
+      criado_em TIMESTAMPTZ DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS jogadores (
+      id SERIAL PRIMARY KEY,
+      nome TEXT NOT NULL,
+      cpf TEXT NOT NULL UNIQUE,
+      telefone TEXT NOT NULL,
+      email TEXT NOT NULL,
+      cidade TEXT,
+      token TEXT UNIQUE,
+      criado_em TIMESTAMPTZ DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS sorteios (
+      id SERIAL PRIMARY KEY,
+      titulo TEXT NOT NULL,
+      data_hora TIMESTAMPTZ NOT NULL,
+      valor_cartela NUMERIC(10,2) NOT NULL,
+      youtube_link TEXT DEFAULT '',
+      -- rascunho | aberto | encerrado | ao_vivo | finalizado | cancelado
+      status TEXT NOT NULL DEFAULT 'rascunho',
+      criado_em TIMESTAMPTZ DEFAULT now(),
+      finalizado_em TIMESTAMPTZ
+    );
+
+    CREATE TABLE IF NOT EXISTS premios (
+      id SERIAL PRIMARY KEY,
+      sorteio_id INT NOT NULL REFERENCES sorteios(id) ON DELETE CASCADE,
+      ordem INT NOT NULL,
+      descricao TEXT NOT NULL,
+      valor NUMERIC(10,2),
+      imagem_id INT,
+      ganhador_cartela_id INT,
+      numero_sorteado TEXT,
+      ganho_em TIMESTAMPTZ,
+      entregue BOOLEAN DEFAULT false,
+      entregue_em TIMESTAMPTZ
+    );
+
+    CREATE TABLE IF NOT EXISTS compras (
+      id SERIAL PRIMARY KEY,
+      sorteio_id INT NOT NULL REFERENCES sorteios(id) ON DELETE CASCADE,
+      jogador_id INT NOT NULL REFERENCES jogadores(id),
+      qtd INT NOT NULL,
+      valor NUMERIC(10,2) NOT NULL,
+      -- pendente | pago | expirado | cancelado | pago_atrasado
+      status TEXT NOT NULL DEFAULT 'pendente',
+      modo TEXT NOT NULL,              -- manual | auto
+      gateway TEXT,
+      pagamento_id TEXT,
+      pix_copia_cola TEXT,
+      pix_qr TEXT,                     -- data:image/png;base64,... ou URL
+      avisou_pago BOOLEAN DEFAULT false,
+      expira_em TIMESTAMPTZ NOT NULL,
+      criado_em TIMESTAMPTZ DEFAULT now(),
+      pago_em TIMESTAMPTZ,
+      obs TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS cartelas (
+      id SERIAL PRIMARY KEY,
+      compra_id INT NOT NULL REFERENCES compras(id) ON DELETE CASCADE,
+      sorteio_id INT NOT NULL REFERENCES sorteios(id) ON DELETE CASCADE,
+      jogador_id INT NOT NULL REFERENCES jogadores(id),
+      numeros TEXT[] NOT NULL
+    );
+
+    -- garante que um número só existe uma vez por sorteio
+    CREATE TABLE IF NOT EXISTS cartela_numeros (
+      sorteio_id INT NOT NULL,
+      numero CHAR(4) NOT NULL,
+      cartela_id INT NOT NULL REFERENCES cartelas(id) ON DELETE CASCADE,
+      PRIMARY KEY (sorteio_id, numero)
+    );
+
+    CREATE TABLE IF NOT EXISTS sorteados (
+      id SERIAL PRIMARY KEY,
+      sorteio_id INT NOT NULL REFERENCES sorteios(id) ON DELETE CASCADE,
+      numero CHAR(4) NOT NULL,
+      -- ganhou | nao_vendido | ja_premiada
+      resultado TEXT NOT NULL,
+      cartela_id INT,
+      premio_id INT,
+      criado_em TIMESTAMPTZ DEFAULT now()
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_compras_status ON compras(status);
+    CREATE INDEX IF NOT EXISTS idx_compras_jogador ON compras(jogador_id);
+    CREATE INDEX IF NOT EXISTS idx_cartelas_compra ON cartelas(compra_id);
+    CREATE INDEX IF NOT EXISTS idx_sorteados_sorteio ON sorteados(sorteio_id);
+  `);
+}
+
+module.exports = { pool, q, initDb };

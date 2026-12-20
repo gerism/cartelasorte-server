@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060b2e">
+<title>Cartela da Sorte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060b2e;--bg2:#0b1550;--card:#0d1847;--card2:#111f5c;--borda:#2a4bd8;
+  --azul:#1f5bff;--azul2:#46a0ff;--verm:#e11d2e;--verm2:#ff4757;--ouro:#ffc928;--ouro2:#ffe27a;
+  --verde:#16c45a;--verde2:#5cff8f;--roxo:#8b2cf5;--laranja:#f28a0d;--txt:#fff;--txt2:#b9c6ff;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--txt);font-family:'Nunito',system-ui,sans-serif;min-height:100%}
+body{background:radial-gradient(ellipse at 50% -10%,#1c3bb8 0%,transparent 55%),radial-gradient(ellipse at 100% 60%,#3a0f6b55 0%,transparent 50%),radial-gradient(ellipse at 0% 80%,#0c3b8a55 0%,transparent 50%),var(--bg);background-attachment:fixed;padding-bottom:92px}
+button{font-family:inherit;cursor:pointer;border:none;color:#fff}
+input,select,textarea{font-family:inherit}
+.wrap{max-width:560px;margin:0 auto;padding:0 12px}
+.titulo-font{font-family:'Baloo 2',sans-serif}
+
+/* ---------- topo ---------- */
+.topo{position:relative;text-align:center;padding:12px 56px 6px}
+.topo .ico{position:absolute;top:14px;width:42px;height:42px;border-radius:12px;background:#ffffff12;display:flex;align-items:center;justify-content:center;font-size:22px}
+.topo .menu{left:10px}.topo .sino{right:10px}
+.sino .bolinha{position:absolute;top:-4px;right:-4px;background:var(--verm);border-radius:50%;min-width:20px;height:20px;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg)}
+.logo-img{max-height:74px;max-width:100%;object-fit:contain;filter:drop-shadow(0 4px 14px #000a)}
+.nome-jogo{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;line-height:.95;font-size:34px;letter-spacing:-.5px;text-shadow:0 3px 0 #0006,0 0 22px #4da3ff88}
+.nome-jogo .b{background:linear-gradient(#ffe27a,#ffb300 60%,#d98200);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #7a2a00)}
+.subt{display:inline-block;margin-top:6px;padding:4px 14px;border-radius:20px;background:#000a;border:1px solid #ffffff33;font-size:12.5px;font-weight:800;font-style:italic}
+.topo.peq .nome-jogo{font-size:26px}.topo.peq .logo-img{max-height:52px}
+.voltar{position:absolute;left:10px;top:64px;font-size:26px;background:none;padding:4px}
+
+/* ---------- faixas / cards ---------- */
+.faixa{margin:12px 0 10px;border-radius:22px;padding:10px 14px;text-align:center;background:linear-gradient(180deg,#ff3b4a,#c3101f 55%,#8d0613);border:2px solid #ff8a8f;box-shadow:0 0 22px #ff2a3a77,inset 0 2px 0 #ffffff55}
+.faixa h1{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:28px;line-height:1.05;font-style:italic;text-shadow:0 3px 0 #0007}
+.faixa p{font-size:13px;font-weight:700;opacity:.95}
+.faixa.azul{background:linear-gradient(180deg,#2f6bff,#1238b8 60%,#0a226e);border-color:#7fb0ff;box-shadow:0 0 22px #2f6bff77,inset 0 2px 0 #ffffff55}
+.card{background:linear-gradient(180deg,#13226e,#0a1546);border:1.5px solid var(--borda);border-radius:18px;padding:12px;margin-bottom:12px;box-shadow:0 0 18px #2a5bff33,inset 0 1px 0 #ffffff22}
+.card.neon-r{border-color:#ff4757;box-shadow:0 0 18px #ff475755}
+.card.neon-o{border-color:#ffc928;box-shadow:0 0 18px #ffc92855}
+.card h3{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:19px;display:flex;align-items:center;gap:8px;margin-bottom:8px;font-style:italic}
+.muted{color:var(--txt2);font-size:13px}
+.lin{display:flex;gap:8px;align-items:center}
+.entre{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+/* ---------- botões ---------- */
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px 16px;border-radius:40px;font-weight:900;font-size:20px;font-family:'Baloo 2','Arial Black',sans-serif;font-style:italic;background:linear-gradient(180deg,#5cff8f,#16c45a 45%,#0b8a3a);border:2px solid #9dffbb;box-shadow:0 0 20px #16c45a88,inset 0 2px 0 #ffffffaa,0 4px 0 #075226;text-shadow:0 2px 0 #0006;margin:10px 0}
+.btn:active{transform:translateY(2px)}
+.btn.az{background:linear-gradient(180deg,#5ca8ff,#1f5bff 50%,#0f2fa3);border-color:#9cc8ff;box-shadow:0 0 18px #1f5bff88,inset 0 2px 0 #ffffff88,0 4px 0 #0a1f70}
+.btn.vm{background:linear-gradient(180deg,#ff6b78,#e11d2e 50%,#8d0613);border-color:#ffa1a8;box-shadow:0 0 18px #e11d2e88,inset 0 2px 0 #ffffff88,0 4px 0 #5a0009}
+.btn.cz{background:#ffffff14;border:1.5px solid #ffffff33;box-shadow:none;font-size:16px}
+.btn.peq{font-size:15px;padding:9px 12px;margin:6px 0}
+.btn:disabled{opacity:.5;filter:grayscale(.6)}
+
+/* ---------- home grid ---------- */
+.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.tile{border-radius:18px;padding:12px 4px 10px;text-align:center;font-weight:900;font-size:15px;line-height:1.1;font-family:'Baloo 2','Arial Black',sans-serif;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid #ffffff55;box-shadow:inset 0 2px 0 #ffffff66,0 0 16px var(--g,#2f6bff)}
+.tile .e{font-size:36px;filter:drop-shadow(0 3px 2px #0008)}
+.t-az{background:linear-gradient(180deg,#3a7cff,#1238b8);--g:#2f6bff99}
+.t-la{background:linear-gradient(180deg,#ffa63a,#b55a00);--g:#ff9a1f99;border-color:#ffd08a}
+.t-ro{background:linear-gradient(180deg,#a84dff,#5a12b0);--g:#9b3dff99}
+.t-vm{background:linear-gradient(180deg,#ff4d5b,#a30c18);--g:#ff2a3a99}
+.t-vd{background:linear-gradient(180deg,#2fe070,#0a8a3a);--g:#16c45a99}
+.promo{display:flex;align-items:center;gap:10px;margin-top:6px}
+.promo .tag{flex:1;background:linear-gradient(180deg,#ff3b4a,#9e0815);border:2px solid #ffd36b;border-radius:16px;padding:12px;transform:rotate(-4deg);font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:20px;line-height:1.05;text-shadow:0 2px 0 #0007;box-shadow:0 0 20px #ff2a3a66}
+.promo .tag b{color:var(--ouro)}
+.promo .emo{font-size:58px;filter:drop-shadow(0 4px 6px #000)}
+.prox{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px}
+.prox .d{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;color:var(--ouro);font-size:20px}
+
+/* ---------- abas ---------- */
+.abas{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
+.aba{flex:1;min-width:84px;padding:9px 6px;border-radius:14px;background:linear-gradient(180deg,#1b3aa8,#0d1f6b);border:1.5px solid #3c66ff;font-weight:800;font-size:13px;line-height:1.1;text-align:center}
+.aba.on{background:linear-gradient(180deg,#5a3a00,#2b1800);border-color:var(--ouro);color:var(--ouro);box-shadow:0 0 14px #ffc92866}
+.aba .e{display:block;font-size:20px;margin-bottom:2px}
+
+/* ---------- ticket ---------- */
+.ticket{position:relative;background:linear-gradient(135deg,#ffe27a,#ffc928 40%,#f0a400);border-radius:10px;padding:8px;color:#3a1d00;box-shadow:0 0 0 3px #ffb300,0 0 0 5px #ffe9a0,0 6px 16px #000a;
+  -webkit-mask:radial-gradient(circle 6px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 6px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 6px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+.ticket .tnome{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;text-align:center;font-size:13px;line-height:1;color:#7a1200}
+.ticket .tnum{background:#fff;border-radius:8px;text-align:center;margin-top:4px;padding:3px 4px;font-weight:800;font-size:12px;color:#333}
+.ticket .tnum b{display:block;font-family:'Baloo 2','Arial Black',sans-serif;font-size:22px;color:#c3101f;line-height:1}
+.ticket .tgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-top:6px}
+.ticket .tgrid span{background:#fff;border-radius:6px;text-align:center;font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:22px;color:#1a1a1a;padding:2px 0}
+.ticket.mini{width:104px;flex:none}
+
+/* ---------- escolher números ---------- */
+.cartela-ed{background:linear-gradient(180deg,#14287a,#0b1650);border:1.5px solid #3b62ff;border-radius:16px;padding:10px;margin-bottom:10px}
+.nums4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:8px 0}
+.nbox{position:relative}
+.nbox input{width:100%;text-align:center;font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:26px;padding:8px 2px;border-radius:12px;border:2px solid #4b74ff;background:#fff;color:#0b1650;outline:none;letter-spacing:1px}
+.nbox input::placeholder{color:#c3c9e6}
+.nbox.livre input{border-color:var(--verde);box-shadow:0 0 12px #16c45a99;background:#eafff1}
+.nbox.ocup input{border-color:var(--verm);box-shadow:0 0 12px #e11d2e99;background:#ffe9eb}
+.nbox .ck{position:absolute;top:-8px;right:-6px;width:22px;height:22px;border-radius:50%;font-size:13px;display:none;align-items:center;justify-content:center;font-weight:900;border:2px solid #fff}
+.nbox.livre .ck{display:flex;background:var(--verde)}
+.nbox.ocup .ck{display:flex;background:var(--verm)}
+.acoes-c{display:flex;gap:6px}
+.acoes-c button{flex:1;padding:8px;border-radius:12px;font-weight:800;font-size:13px;background:#ffffff14;border:1px solid #ffffff33}
+.acoes-c .sp{background:linear-gradient(180deg,#2fe070,#0a8a3a);border-color:#9dffbb}
+.acoes-c .rm{flex:0 0 44px;background:linear-gradient(180deg,#ff4d5b,#a30c18)}
+.pacotes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.pac{border-radius:14px;padding:8px 2px;text-align:center;background:linear-gradient(180deg,#2f6bff,#0f2fa3);border:2px solid #6c9bff;position:relative}
+.pac b{display:block;font-family:'Baloo 2','Arial Black',sans-serif;font-size:26px;line-height:1}
+.pac small{font-size:11px;font-weight:800;display:block}
+.pac i{display:block;font-style:normal;font-size:11.5px;font-weight:900;background:#0006;border-radius:8px;margin-top:4px;padding:2px 0}
+.pac.on{background:linear-gradient(180deg,#ffb33a,#b55a00);border-color:var(--ouro2);box-shadow:0 0 16px #ffc928aa}
+.pac.on::after{content:'✓';position:absolute;top:-8px;right:-6px;background:var(--verde);width:22px;height:22px;border-radius:50%;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+.resumo{display:flex;gap:10px;align-items:stretch}
+.resumo .r1{flex:1.3;font-size:14px;line-height:1.6}
+.resumo .r1 b{font-weight:900}
+.resumo .r2{flex:1;border-left:1px solid #ffffff33;padding-left:10px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.valor{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;color:#ffe600;font-size:34px;line-height:1;text-shadow:0 0 14px #ffe60066}
+select.sel{width:100%;padding:10px;border-radius:12px;background:#0006;border:1.5px solid #4b74ff;color:#fff;font-weight:800;font-size:15px}
+select.sel option{background:#0b1650}
+
+/* ---------- pix ---------- */
+.pixbox{display:flex;gap:12px;align-items:center}
+.pixbox .qr{background:#fff;border-radius:12px;padding:6px;width:150px;height:150px;flex:none;display:flex;align-items:center;justify-content:center}
+.pixbox .qr img{width:100%;height:100%}
+.copia{display:flex;background:#0008;border:1.5px solid #3b62ff;border-radius:20px;overflow:hidden;margin:6px 0}
+.copia div{flex:1;padding:8px 10px;font-size:12px;font-weight:700;word-break:break-all;max-height:56px;overflow:hidden}
+.copia button{background:linear-gradient(180deg,#2fe070,#0a8a3a);padding:0 14px;font-size:18px}
+.aguard{color:var(--ouro);font-weight:900;font-size:15px;display:flex;gap:6px;align-items:center}
+.timer{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:20px;color:var(--ouro2)}
+
+/* ---------- status pills ---------- */
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 14px;border-radius:20px;font-weight:900;font-size:14px;border:1.5px solid #ffffff55;font-style:italic}
+.p-ok{background:linear-gradient(180deg,#2fe070,#0a8a3a)}
+.p-and{background:linear-gradient(180deg,#3a7cff,#1238b8)}
+.p-pend{background:linear-gradient(180deg,#ffb33a,#b55a00)}
+.p-pre{background:linear-gradient(180deg,#ffd34d,#b57a00);color:#3a1d00}
+.p-canc{background:#555a75}
+
+.bil{display:flex;gap:10px;align-items:center;padding:10px}
+.bil .info{flex:1;font-size:13.5px;line-height:1.55}
+.bil .info b{font-weight:900}
+.bil .ver{flex:none;width:72px;border-radius:14px;padding:8px 4px;background:linear-gradient(180deg,#c9781a,#6b3600);border:2px solid #ffc06b;font-weight:900;font-size:13px;line-height:1.1}
+.bil .ver .e{font-size:22px;display:block}
+
+/* ---------- bolas / globo ---------- */
+.bolas{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.bola{min-width:64px;height:64px;padding:0 6px;border-radius:32px;display:flex;align-items:center;justify-content:center;font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:22px;color:#111;background:radial-gradient(circle at 35% 30%,#fff,#dfe6ff 55%,#9fb2ff);border:4px solid #2f6bff;box-shadow:0 0 14px #2f6bffaa}
+.bola.g{border-color:var(--ouro);box-shadow:0 0 18px #ffc928cc;background:radial-gradient(circle at 35% 30%,#fff,#fff4c6 55%,#ffd34d)}
+.bola.nv{opacity:.55;border-color:#777;box-shadow:none;text-decoration:line-through}
+.bola.pq{min-width:50px;height:50px;font-size:17px;border-width:3px}
+.bola.verm{border-color:#e11d2e;box-shadow:0 0 12px #e11d2e99}
+.globo{position:relative;width:200px;height:200px;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffffff55,#ffffff08 45%,#4da3ff22 70%,#ffffff22);border:3px solid #ffffff55;box-shadow:inset 0 0 40px #ffffff33,0 0 30px #4da3ff66;overflow:hidden}
+.globo .b{position:absolute;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:13px;color:#111;background:radial-gradient(circle at 35% 30%,#fff 0 35%,var(--c) 36%);animation:gira 2.8s ease-in-out infinite alternate}
+.globo.girando .b{animation-duration:.5s}
+@keyframes gira{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(var(--x),var(--y)) rotate(180deg)}100%{transform:translate(calc(var(--x)*-1),calc(var(--y)*.6)) rotate(360deg)}}
+.base-globo{width:120px;height:22px;margin:-6px auto 0;border-radius:0 0 50% 50%;background:linear-gradient(#ffd34d,#a36a00);box-shadow:0 6px 14px #000}
+.ultimo{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:64px;line-height:1;color:#fff;text-shadow:0 0 22px #4da3ff;letter-spacing:3px}
+.ao-grid{display:grid;grid-template-columns:1fr;gap:10px}
+.stat{display:flex;gap:8px;align-items:center;background:#0006;border:1px solid #3b62ff;border-radius:12px;padding:7px 10px;font-size:13px;font-weight:800}
+.stat .e{font-size:22px}.stat b{display:block;color:var(--ouro);font-size:17px;font-family:'Baloo 2'}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.yt{position:relative;width:100%;padding-top:56.25%;border-radius:14px;overflow:hidden;border:2px solid var(--verm);box-shadow:0 0 18px #e11d2e77;margin-bottom:10px}
+.yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.flash{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#000c;padding:20px;animation:fadein .2s}
+.flash .cx{text-align:center;max-width:380px;width:100%}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+
+/* ---------- prêmios / ganhadores ---------- */
+.principal{text-align:center;padding:16px;border-radius:22px;border:2.5px solid var(--ouro);background:radial-gradient(ellipse at 50% 0%,#3b5bff55,transparent 70%),linear-gradient(180deg,#1a2a8a,#0b1650);box-shadow:0 0 26px #ffc92877}
+.principal .tag{display:inline-block;margin-top:-30px;background:linear-gradient(180deg,#ff4d5b,#a30c18);border:2px solid var(--ouro);border-radius:14px;padding:4px 16px;font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:20px;font-style:italic}
+.principal .v{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:44px;line-height:1.05;background:linear-gradient(#fff6c4,#ffc928 60%,#d98200);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #6b3a00)}
+.principal .d{font-weight:900;font-size:18px}
+.principal img,.pr img{max-width:100%;max-height:140px;object-fit:contain;border-radius:10px;margin:6px auto;display:block}
+.prs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.pr{background:linear-gradient(180deg,#1b3aa8,#0d1f6b);border:1.5px solid #4b74ff;border-radius:16px;padding:10px;text-align:center;font-weight:900}
+.pr .o{display:inline-block;margin-top:6px;background:linear-gradient(180deg,#ff4d5b,#a30c18);border:1.5px solid var(--ouro);border-radius:12px;padding:2px 10px;color:var(--ouro);font-family:'Baloo 2','Arial Black',sans-serif;font-style:italic}
+.pr .em{font-size:44px}
+.gan{display:flex;align-items:center;gap:10px;padding:10px}
+.medal{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:18px;color:#3a1d00;background:radial-gradient(circle at 35% 30%,#fff6c4,#ffc928 60%,#b57a00);border:2px solid #fff3}
+.medal.m2{background:radial-gradient(circle at 35% 30%,#fff,#c9d4e6 60%,#7d8aa3)}
+.medal.m3{background:radial-gradient(circle at 35% 30%,#ffe0c4,#e0893a 60%,#8a4510)}
+.medal.m4{background:radial-gradient(circle at 35% 30%,#efd6ff,#9b3dff 60%,#4b0f8a);color:#fff}
+.avatar{flex:none;width:52px;height:52px;border-radius:50%;background:linear-gradient(180deg,#ffd34d,#d98200);display:flex;align-items:center;justify-content:center;font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:22px;color:#3a1d00;border:2.5px solid #fff}
+.gan .n{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;font-size:19px;line-height:1.1;font-style:italic}
+.gan .p{border-left:1px solid #ffffff33;padding-left:10px;flex:1;min-width:0}
+.gan .nm{flex:1;min-width:0}
+.gan .img{width:50px;height:50px;object-fit:contain;flex:none;font-size:34px;display:flex;align-items:center;justify-content:center}
+@media(max-width:430px){.gan .img{display:none}.gan .avatar{width:42px;height:42px;font-size:18px}}
+.prem-res{display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #ffffff22}
+.gan .p b{color:var(--ouro);font-weight:900;display:block;line-height:1.15}
+.data-pill{display:inline-block;background:linear-gradient(180deg,#2fe070,#0a8a3a);border-radius:12px;padding:1px 10px;font-size:12px;font-weight:900;margin-top:3px}
+table.tb{width:100%;border-collapse:collapse;font-size:12px}
+table.tb th{background:linear-gradient(180deg,#ffd34d,#d98200);color:#3a1d00;padding:6px 4px;font-weight:900}
+table.tb td{padding:6px 4px;border-bottom:1px solid #ffffff1a;text-align:center;vertical-align:middle}
+table.tb .mini{display:inline-block;min-width:38px;padding:2px 4px;border-radius:12px;background:#fff;color:#111;font-weight:900;border:2px solid #2f6bff;margin:1px}
+
+/* ---------- formulário ---------- */
+.campo{margin-bottom:10px}
+.campo label{display:block;font-weight:800;font-size:13px;margin-bottom:4px;color:var(--txt2)}
+.campo input{width:100%;padding:12px;border-radius:12px;border:1.5px solid #4b74ff;background:#0008;color:#fff;font-size:16px;font-weight:700;outline:none}
+.campo input:focus{border-color:var(--ouro);box-shadow:0 0 10px #ffc92855}
+
+/* ---------- nav ---------- */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:50;padding:0 8px calc(8px + env(safe-area-inset-bottom))}
+.nav .in{max-width:560px;margin:0 auto;display:flex;background:linear-gradient(180deg,#1b3aa8,#0a1546);border:1.5px solid #4b74ff;border-radius:22px;box-shadow:0 0 20px #2f6bff66;overflow:hidden}
+.nav a{flex:1;text-align:center;padding:8px 2px 7px;color:#fff;text-decoration:none;font-weight:800;font-size:12px;line-height:1.1;border-right:1px solid #ffffff1a}
+.nav a:last-child{border:none}
+.nav a .e{display:block;font-size:24px;margin-bottom:2px;filter:grayscale(.2)}
+.nav a.on{color:var(--ouro);background:radial-gradient(ellipse at 50% 100%,#ffc92833,transparent 70%)}
+
+/* ---------- gaveta / modal / toast ---------- */
+.gaveta{position:fixed;inset:0;z-index:90;display:none}
+.gaveta.on{display:block}
+.gaveta .fundo{position:absolute;inset:0;background:#000a}
+.gaveta .lado{position:absolute;left:0;top:0;bottom:0;width:78%;max-width:320px;background:linear-gradient(180deg,#13226e,#060b2e);border-right:2px solid var(--borda);padding:20px 14px;overflow-y:auto}
+.gaveta .lado a{display:flex;gap:10px;align-items:center;padding:12px 8px;color:#fff;text-decoration:none;font-weight:800;border-bottom:1px solid #ffffff14;font-size:16px}
+.modal{position:fixed;inset:0;z-index:95;background:#000c;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.modal .cx{background:linear-gradient(180deg,#13226e,#0a1546);border:2px solid var(--borda);border-radius:20px;padding:16px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;box-shadow:0 0 30px #2f6bff66}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100;background:#0b1650;border:2px solid var(--verde);border-radius:14px;padding:10px 16px;font-weight:800;box-shadow:0 6px 20px #000a;max-width:92%;text-align:center;display:none}
+.toast.err{border-color:var(--verm)}
+.vazio{text-align:center;padding:30px 10px;color:var(--txt2);font-weight:700}
+.vazio .e{font-size:48px;display:block;margin-bottom:8px}
+.carreg{text-align:center;padding:40px;color:var(--txt2)}
+.ok-ico{width:96px;height:96px;border-radius:50%;margin:6px auto;display:flex;align-items:center;justify-content:center;font-size:56px;background:radial-gradient(circle at 35% 30%,#5cff8f,#0a8a3a);border:4px solid #9dffbb;box-shadow:0 0 30px #16c45aaa}
+.regul{white-space:pre-wrap;font-size:14px;line-height:1.5}
+a.lnk{color:var(--ouro2);font-weight:800}
+@media(min-width:520px){.ao-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div id="topo"></div>
+<div class="wrap" id="app"><div class="carreg">Carregando...</div></div>
+
+<nav class="nav"><div class="in" id="nav"></div></nav>
+
+<div class="gaveta" id="gaveta"><div class="fundo" onclick="gaveta(false)"></div><div class="lado" id="gavetaLado"></div></div>
+<div class="modal" id="modal" onclick="if(event.target===this)fecharModal()"><div class="cx" id="modalCx"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+// ================== ESTADO ==================
+var CFG = {}, TOKEN = localStorage.getItem('cs_token') || '', EU = null, SOCK = null;
+var SORTEIOS = [];                 // sorteios ativos
+var PEND = 0;                      // compras pendentes (sino)
+var compra = { sorteioId: null, modo: 'escolher', cartelas: [['', '', '', '']], pacote: 1 };
+var timerPix = null, pollPix = null, aoVivoId = null;
+
+// ================== UTIL ==================
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function brl(v){ return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+function dt(d){ var x = new Date(d); return x.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' às ' + x.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }); }
+function dia(d){ return new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }); }
+function hora(d){ return new Date(d).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }); }
+function so(s){ return String(s || '').replace(/\D/g, ''); }
+function toast(m, e){ var t = $('toast'); t.textContent = m; t.className = 'toast' + (e ? ' err' : ''); t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(function(){ t.style.display = 'none'; }, 3200); }
+function api(met, url, body){
+  return fetch(url, { method: met, headers: { 'Content-Type': 'application/json', 'x-token': TOKEN }, body: body ? JSON.stringify(body) : undefined })
+    .then(function(r){ return r.json().catch(function(){ return { ok: false, erro: 'Erro de conexão' }; }).then(function(d){ d._status = r.status; return d; }); })
+    .catch(function(){ return { ok: false, erro: 'Sem conexão com a internet' }; });
+}
+function copiar(txt, msg){
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(function(){ toast(msg || '📋 Copiado!'); });
+  else { var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast(msg || '📋 Copiado!'); }
+}
+function fmtCpf(v){ v = so(v).slice(0, 11); return v.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); }
+function fmtTel(v){ v = so(v).slice(0, 11); return v.length > 10 ? v.replace(/(\d{2})(\d{5})(\d{0,4})/, '($1) $2-$3') : v.replace(/(\d{2})(\d{4})(\d{0,4})/, '($1) $2-$3'); }
+function iniciais(n){ var p = String(n || '?').trim().split(/\s+/); return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
+function ytEmbed(l){
+  if (!l) return '';
+  var m = l.match(/(?:youtu\.be\/|v=|\/live\/|\/embed\/|\/shorts\/)([\w-]{11})/);
+  return m ? 'https://www.youtube.com/embed/' + m[1] + '?autoplay=1&mute=1&playsinline=1' : '';
+}
+function emojiPremio(d){
+  d = String(d || '').toLowerCase();
+  if (/tv|televis/.test(d)) return '📺'; if (/celular|smartphone|iphone/.test(d)) return '📱'; if (/fone/.test(d)) return '🎧';
+  if (/moto/.test(d)) return '🏍️'; if (/carro/.test(d)) return '🚗'; if (/bicic|bike/.test(d)) return '🚲'; if (/caixa de som|som/.test(d)) return '🔊';
+  if (/vale|compra/.test(d)) return '🎁'; if (/r\$|dinheiro|reais|pix/.test(d)) return '💰'; return '🎁';
+}
+function cartelaHtml(numero, numeros, mini){
+  var nome = esc(CFG.nome || '');
+  return '<div class="ticket' + (mini ? ' mini' : '') + '"><div class="tnome">🍀 ' + nome + '</div>' +
+    '<div class="tnum">Cartela Nº<b>' + esc(numero || '-------') + '</b></div>' +
+    (numeros ? '<div class="tgrid">' + numeros.map(function(n){ return '<span>' + esc(n || '----') + '</span>'; }).join('') + '</div>' : '') + '</div>';
+}
+
+// ================== TOPO / NAV ==================
+function topo(peq, voltar){
+  var logo = CFG.logo ? '<img class="logo-img" src="' + esc(CFG.logo) + '" alt="">' : '';
+  var nome = esc(CFG.nome || 'Cartela da Sorte'), p = nome.split(' '), a = p.slice(0, Math.ceil(p.length / 2)).join(' '), b = p.slice(Math.ceil(p.length / 2)).join(' ');
+  $('topo').innerHTML = '<div class="topo' + (peq ? ' peq' : '') + '">' +
+    '<button class="ico menu" onclick="gaveta(true)">☰</button>' +
+    '<button class="ico sino" onclick="ir(\'bilhetes\')">🔔' + (PEND ? '<span class="bolinha">' + PEND + '</span>' : '') + '</button>' +
+    (voltar ? '<button class="voltar" onclick="history.back()">⬅</button>' : '') +
+    logo + '<div class="nome-jogo">' + a + (b ? ' <span class="b">' + b + '</span>' : '') + '</div>' +
+    (CFG.subtitulo ? '<div class="subt">' + esc(CFG.subtitulo) + '</div>' : '') + '</div>';
+}
+function nav(at){
+  var it = [['inicio', '🏠', 'Início'], ['comprar', '🛒', 'Comprar<br>Cartela'], ['bilhetes', '🎟️', 'Meus<br>Bilhetes'], ['aovivo', '📡', 'Ao Vivo'], ['resultados', '🏆', 'Resultados'], ['conta', '👤', 'Minha<br>Conta']];
+  $('nav').innerHTML = it.map(function(x){ return '<a href="#' + x[0] + '" class="' + (at === x[0] ? 'on' : '') + '"><span class="e">' + x[1] + '</span>' + x[2] + '</a>'; }).join('');
+}
+function gaveta(on){
+  if (on) {
+    var w = so(CFG.whatsapp);
+    $('gavetaLado').innerHTML = '<div class="nome-jogo" style="font-size:24px;margin-bottom:10px">' + esc(CFG.nome) + '</div>' +
+      [['inicio', '🏠 Início'], ['comprar', '🛒 Comprar Cartela'], ['bilhetes', '🎟️ Meus Bilhetes'], ['aovivo', '📡 Sorteio Ao Vivo'], ['premios', '🎁 Prêmios'], ['resultados', '🏆 Resultados'], ['ganhadores', '👥 Ganhadores'], ['consultar', '🔍 Consultar Cartela'], ['regulamento', '📜 Regulamento'], ['conta', '👤 Minha Conta']]
+        .map(function(x){ return '<a href="#' + x[0] + '" onclick="gaveta(false)">' + x[1] + '</a>'; }).join('') +
+      (w ? '<a href="https://wa.me/55' + w + '" target="_blank">💬 Suporte (WhatsApp)</a>' : '');
+  }
+  $('gaveta').className = 'gaveta' + (on ? ' on' : '');
+}
+function abrirModal(h){ $('modalCx').innerHTML = h; $('modal').className = 'modal on'; }
+function fecharModal(){ $('modal').className = 'modal'; }
+
+// ================== ROTEADOR ==================
+function ir(r){ location.hash = r; }
+window.addEventListener('hashchange', rota);
+function rota(){
+  var h = (location.hash || '#inicio').slice(1).split('/'), r = h[0] || 'inicio';
+  clearInterval(timerPix); clearInterval(pollPix);
+  if (r !== 'aovivo' && SOCK) SOCK.emit('entrar_sorteio', null);
+  window.scrollTo(0, 0);
+  var telas = { inicio: tInicio, comprar: tComprar, pagamento: tPagamento, confirmada: tConfirmada, bilhetes: tBilhetes, resultados: tResultados, aovivo: tAoVivo, premios: tPremios, ganhadores: tGanhadores, conta: tConta, consultar: tConsultar, regulamento: tRegulamento };
+  (telas[r] || tInicio)(h[1]);
+}
+
+// ================== INÍCIO ==================
+function tInicio(){
+  topo(false); nav('inicio');
+  var s = SORTEIOS.find(function(x){ return x.status === 'aberto'; }) || SORTEIOS[0];
+  var vivo = SORTEIOS.find(function(x){ return x.status === 'ao_vivo'; });
+  $('app').innerHTML =
+    (vivo ? '<a href="#aovivo" style="text-decoration:none"><div class="faixa" style="animation:pisca 1.2s infinite alternate"><h1>🔴 AO VIVO AGORA</h1><p>' + esc(vivo.titulo) + ' — toque para acompanhar</p></div></a><style>@keyframes pisca{to{box-shadow:0 0 34px #ff2a3a}}</style>' : '') +
+    '<div class="grade">' +
+      tile('comprar', 't-az', '🛒', 'Comprar<br>Cartela') + tile('bilhetes', 't-la', '🎟️', 'Meus<br>Bilhetes') + tile('premios', 't-ro', '🎁', 'Prêmios') +
+      tile('aovivo', 't-vm', '📡', 'Sorteio<br>Ao Vivo') + tile('resultados', 't-vd', '🏆', 'Resultados') + tile('ganhadores', 't-az', '👥', 'Ganhadores') +
+      tile('consultar', 't-la', '🔍', 'Consultar<br>Cartela') + (so(CFG.whatsapp) ? '<a href="https://wa.me/55' + so(CFG.whatsapp) + '" target="_blank" class="tile t-ro" style="color:#fff;text-decoration:none"><span class="e">🎧</span>Suporte<br>Online</a>' : tile('regulamento', 't-ro', '📜', 'Regulamento')) +
+      tile('conta', 't-az', '👤', 'Minha<br>Conta') +
+    '</div>' +
+    (s ? '<div class="card prox"><span class="lin" style="font-weight:900;font-size:16px">📅 Próximo Sorteio</span><span class="d">' + dt(s.dataHora) + '</span></div>' : '<div class="card vazio" style="padding:14px">Nenhum sorteio aberto no momento. Volte em breve! 🍀</div>') +
+    '<a href="#comprar" style="text-decoration:none;color:#fff"><div class="promo"><div class="tag">COMPRE SUA <b>CARTELA</b><br>E CONCORRA<br>A <b>PRÊMIOS!</b></div><div class="emo">🍀🎁</div></div></a>';
+}
+function tile(r, c, e, t){ return '<a href="#' + r + '" class="tile ' + c + '" style="color:#fff;text-decoration:none"><span class="e">' + e + '</span>' + t + '</a>'; }
+
+// ================== CADASTRO / LOGIN ==================
+function pedirLogin(depois){
+  window._depoisLogin = depois;
+  abrirModal(formCadastro());
+}
+function formCadastro(entrar){
+  if (entrar) return '<h3 class="titulo-font" style="font-size:22px;margin-bottom:10px">👤 Entrar</h3>' +
+    '<div class="campo"><label>CPF</label><input id="lCpf" inputmode="numeric" oninput="this.value=fmtCpf(this.value)"></div>' +
+    '<div class="campo"><label>Telefone (com DDD)</label><input id="lTel" inputmode="tel" oninput="this.value=fmtTel(this.value)"></div>' +
+    '<button class="btn" onclick="entrar()">Entrar</button>' +
+    '<p class="muted" style="text-align:center">Não tem cadastro? <a class="lnk" href="javascript:abrirModal(formCadastro())">Cadastre-se</a></p>';
+  return '<h3 class="titulo-font" style="font-size:22px;margin-bottom:4px">📝 Cadastro</h3><p class="muted" style="margin-bottom:10px">Precisamos dos seus dados para registrar suas cartelas e entregar o prêmio.</p>' +
+    '<div class="campo"><label>Nome completo</label><input id="cNome" autocomplete="name"></div>' +
+    '<div class="campo"><label>CPF</label><input id="cCpf" inputmode="numeric" oninput="this.value=fmtCpf(this.value)"></div>' +
+    '<div class="campo"><label>Telefone / WhatsApp (com DDD)</label><input id="cTel" inputmode="tel" oninput="this.value=fmtTel(this.value)"></div>' +
+    '<div class="campo"><label>E-mail</label><input id="cEmail" type="email" autocomplete="email"></div>' +
+    '<div class="campo"><label>Cidade</label><input id="cCid" value="' + esc(CFG.cidade || '') + '"></div>' +
+    '<button class="btn" onclick="cadastrar()">Cadastrar</button>' +
+    '<p class="muted" style="text-align:center">Já tem cadastro? <a class="lnk" href="javascript:abrirModal(formCadastro(true))">Entrar</a></p>';
+}
+function posLogin(d){
+  TOKEN = d.token; EU = d.jogador; localStorage.setItem('cs_token', TOKEN);
+  if (SOCK) SOCK.emit('jogador', TOKEN);
+  fecharModal(); toast('✅ Bem-vindo, ' + EU.nome.split(' ')[0] + '!');
+  atualizarPend();
+  var f = window._depoisLogin; window._depoisLogin = null;
+  if (f) f(); else rota();
+}
+function cadastrar(){
+  api('POST', '/api/cadastro', { nome: $('cNome').value, cpf: $('cCpf').value, telefone: $('cTel').value, email: $('cEmail').value, cidade: $('cCid').value })
+    .then(function(d){ if (!d.ok) return toast('❌ ' + d.erro, true); posLogin(d); });
+}
+function entrar(){
+  api('POST', '/api/login', { cpf: $('lCpf').value, telefone: $('lTel').value }).then(function(d){ if (!d.ok) return toast('❌ ' + d.erro, true); posLogin(d); });
+}
+function sair(){ TOKEN = ''; EU = null; PEND = 0; localStorage.removeItem('cs_token'); toast('Você saiu.'); ir('inicio'); }
+
+// ================== COMPRAR ==================
+function tComprar(){
+  topo(true, true); nav('comprar');
+  var abertos = SORTEIOS.filter(function(x){ return x.status === 'aberto'; });
+  if (!abertos.length) { $('app').innerHTML = '<div class="faixa"><h1>🛒 Comprar Cartela</h1></div><div class="card vazio"><span class="e">⏳</span>Nenhum sorteio com vendas abertas agora.</div>'; return; }
+  if (!abertos.find(function(x){ return x.id === compra.sorteioId; })) compra.sorteioId = abertos[0].id;
+  var s = abertos.find(function(x){ return x.id === compra.sorteioId; });
+  var pac = (CFG.pacotes && CFG.pacotes.length ? CFG.pacotes : [1, 2, 5, 10, 20]);
+  var h = '<div class="faixa"><h1>🛒 Comprar Cartela</h1><p>Escolha seus 4 números de 4 dígitos ou use a surpresinha.</p></div>' +
+    '<div class="card"><div class="entre"><span class="titulo-font" style="font-size:18px;font-weight:800">📅 Sorteio</span></div>' +
+    '<select class="sel" style="margin-top:6px" onchange="compra.sorteioId=+this.value;tComprar()">' +
+      abertos.map(function(x){ return '<option value="' + x.id + '"' + (x.id === s.id ? ' selected' : '') + '>' + esc(x.titulo) + ' — ' + dt(x.dataHora) + '</option>'; }).join('') + '</select>' +
+    (s.premios.length ? '<div class="muted" style="margin-top:6px">🏆 ' + s.premios.length + ' prêmio(s): ' + s.premios.slice(0, 3).map(function(p){ return esc(p.descricao); }).join(', ') + (s.premios.length > 3 ? '...' : '') + '</div>' : '') + '</div>' +
+    '<div class="abas"><button class="aba' + (compra.modo === 'escolher' ? ' on' : '') + '" onclick="compra.modo=\'escolher\';tComprar()"><span class="e">👆</span>Escolher Números</button>' +
+    '<button class="aba' + (compra.modo === 'surpresa' ? ' on' : '') + '" onclick="compra.modo=\'surpresa\';tComprar()"><span class="e">🔀</span>Surpresinha</button></div>';
+
+  if (compra.modo === 'escolher') {
+    h += compra.cartelas.map(function(c, i){
+      return '<div class="cartela-ed" id="ced' + i + '"><div class="entre"><span class="titulo-font" style="font-weight:800;font-size:17px">🎟️ Cartela ' + (i + 1) + '</span><span class="muted">4 números = 4 chances</span></div>' +
+        '<div class="nums4">' + c.map(function(n, k){
+          return '<div class="nbox" id="nb' + i + '_' + k + '"><input inputmode="numeric" maxlength="4" placeholder="0000" value="' + esc(n) + '" oninput="digitou(' + i + ',' + k + ',this)" onblur="conferir(' + i + ')"><span class="ck"></span></div>';
+        }).join('') + '</div>' +
+        '<div class="acoes-c"><button class="sp" onclick="surpresinhaCartela(' + i + ')">🔀 Surpresinha</button><button onclick="limparCartela(' + i + ')">🧹 Limpar</button>' +
+        (compra.cartelas.length > 1 ? '<button class="rm" onclick="removerCartela(' + i + ')">✕</button>' : '') + '</div></div>';
+    }).join('') +
+    (compra.cartelas.length < (CFG.maxCartelasCompra || 20) ? '<button class="btn cz peq" onclick="addCartela()">➕ Adicionar outra cartela</button>' : '');
+  } else {
+    if (pac.indexOf(compra.pacote) < 0) compra.pacote = pac[0];
+    h += '<div class="card"><h3>🎟️ Quantidade de Cartelas</h3><div class="pacotes">' + pac.map(function(q){
+      return '<button class="pac' + (q === compra.pacote ? ' on' : '') + '" onclick="compra.pacote=' + q + ';tComprar()"><b>' + q + '</b><small>' + (q > 1 ? 'Cartelas' : 'Cartela') + '</small><i>' + brl(q * s.valorCartela) + '</i></button>';
+    }).join('') + '</div><p class="muted" style="margin-top:8px">Os números são escolhidos automaticamente, sem repetir com ninguém.</p></div>';
+  }
+  var qtd = compra.modo === 'escolher' ? compra.cartelas.length : compra.pacote;
+  h += '<div class="card neon-r"><div class="resumo"><div class="r1"><div class="titulo-font" style="font-size:18px;font-weight:800">📋 Resumo da Compra</div>' +
+    'Sorteio: <b>' + dt(s.dataHora) + '</b><br>Quantidade: <b>' + qtd + ' cartela' + (qtd > 1 ? 's' : '') + '</b><br>Chances: <b>' + (qtd * 4) + '</b></div>' +
+    '<div class="r2"><span style="font-weight:800">🏷️ Valor Total</span><span class="valor">' + brl(qtd * s.valorCartela) + '</span><span class="muted">' + brl(s.valorCartela) + ' cada</span></div></div></div>' +
+    '<button class="btn" id="btnComprar" onclick="finalizarCompra()">💠 Pagar com Pix ›</button>' +
+    '<p class="muted" style="text-align:center;margin-bottom:10px">Seus números ficam reservados por ' + (CFG.reservaMinutos || 15) + ' minutos enquanto você paga.</p>';
+  $('app').innerHTML = h;
+  if (compra.modo === 'escolher') compra.cartelas.forEach(function(_, i){ if (compra.cartelas[i].some(function(n){ return n.length === 4; })) conferir(i); });
+}
+function digitou(i, k, el){
+  el.value = so(el.value).slice(0, 4);
+  compra.cartelas[i][k] = el.value;
+  $('nb' + i + '_' + k).className = 'nbox';
+  if (el.value.length === 4) {
+    var prox = el.parentNode.nextElementSibling;
+    if (prox) prox.querySelector('input').focus(); else conferir(i);
+  }
+}
+function conferir(i){
+  var c = compra.cartelas[i], todos = [];
+  compra.cartelas.forEach(function(cc, ii){ cc.forEach(function(n, kk){ if (n.length === 4) todos.push({ n: n, i: ii, k: kk }); }); });
+  var completos = c.filter(function(n){ return n.length === 4; });
+  if (!completos.length) return;
+  api('GET', '/api/sorteios/' + compra.sorteioId + '/disponivel?n=' + completos.join(',')).then(function(d){
+    if (!d.ok) return;
+    c.forEach(function(n, k){
+      var box = $('nb' + i + '_' + k); if (!box) return;
+      if (n.length !== 4) { box.className = 'nbox'; return; }
+      var rep = todos.filter(function(t){ return t.n === n; }).length > 1;
+      var oc = d.ocupados.indexOf(n) >= 0 || rep;
+      box.className = 'nbox ' + (oc ? 'ocup' : 'livre');
+      box.querySelector('.ck').textContent = oc ? '✕' : '✓';
+      if (oc) toast(rep ? '⚠️ O número ' + n + ' está repetido nas suas cartelas' : '⚠️ O número ' + n + ' já foi escolhido. Escolha outro.', true);
+    });
+  });
+}
+function todosNumeros(exceto){ var t = []; compra.cartelas.forEach(function(c, i){ if (i !== exceto) c.forEach(function(n){ if (n.length === 4) t.push(n); }); }); return t; }
+function surpresinhaCartela(i){
+  api('GET', '/api/sorteios/' + compra.sorteioId + '/surpresinha?qtd=1&evitar=' + todosNumeros(i).join(',')).then(function(d){
+    if (!d.ok) return toast('❌ ' + d.erro, true);
+    compra.cartelas[i] = d.cartelas[0]; tComprar();
+  });
+}
+function limparCartela(i){ compra.cartelas[i] = ['', '', '', '']; tComprar(); }
+function removerCartela(i){ compra.cartelas.splice(i, 1); tComprar(); }
+function addCartela(){ compra.cartelas.push(['', '', '', '']); tComprar(); setTimeout(function(){ var e = $('ced' + (compra.cartelas.length - 1)); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 50); }
+function finalizarCompra(){
+  if (!TOKEN) return pedirLogin(finalizarCompra);
+  var corpo = { sorteioId: compra.sorteioId };
+  if (compra.modo === 'escolher') {
+    for (var i = 0; i < compra.cartelas.length; i++) {
+      if (compra.cartelas[i].some(function(n){ return n.length !== 4; })) return toast('⚠️ Complete os 4 números da cartela ' + (i + 1) + ' (ou use a surpresinha)', true);
+    }
+    corpo.cartelas = compra.cartelas;
+  } else corpo.qtd = compra.pacote;
+  var b = $('btnComprar'); b.disabled = true; b.textContent = '⏳ Reservando...';
+  api('POST', '/api/compras', corpo).then(function(d){
+    b.disabled = false; b.innerHTML = '💠 Pagar com Pix ›';
+    if (d._status === 401) { TOKEN = ''; localStorage.removeItem('cs_token'); return pedirLogin(finalizarCompra); }
+    if (!d.ok) { toast('❌ ' + d.erro, true); if (d.ocupado && compra.modo === 'escolher') compra.cartelas.forEach(function(_, i){ conferir(i); }); return; }
+    compra.cartelas = [['', '', '', '']];
+    PEND++; ir('pagamento/' + d.compra.id);
+  });
+}
+
+// ================== PAGAMENTO ==================
+function tPagamento(id){
+  topo(true, true); nav('comprar');
+  if (!TOKEN) return pedirLogin(function(){ tPagamento(id); });
+  $('app').innerHTML = '<div class="carreg">Carregando pagamento...</div>';
+  api('GET', '/api/compras/' + id).then(function(d){
+    if (!d.ok) { $('app').innerHTML = '<div class="card vazio">' + esc(d.erro) + '</div>'; return; }
+    var c = d.compra;
+    if (c.status === 'pago') return ir('confirmada/' + c.id);
+    var s = SORTEIOS.find(function(x){ return x.id === c.sorteioId; });
+    var h = '<div class="faixa"><h1>💳 Pagamento da Cartela</h1><p>Finalize sua compra de forma rápida e segura.</p></div>' +
+      '<div class="card"><h3>🛒 Resumo da Compra</h3><div class="lin" style="align-items:flex-start">' + cartelaHtml(c.cartelas[0].numero, null, true) +
+      '<div style="flex:1;font-size:14px;line-height:1.6;padding-left:6px">' +
+        (s ? '📅 Sorteio: <b>' + dt(s.dataHora) + '</b><br>' : '') +
+        '🎟️ Cartelas: <b>' + c.qtd + '</b><br>' +
+        c.cartelas.slice(0, 5).map(function(x){ return '# <b>' + x.numeros.join(' - ') + '</b>'; }).join('<br>') + (c.cartelas.length > 5 ? '<br>+' + (c.cartelas.length - 5) + ' cartela(s)' : '') +
+        '<br>🏷️ Valor: <span class="valor" style="font-size:26px">' + brl(c.valor) + '</span></div></div></div>';
+    if (c.status !== 'pendente') {
+      h += '<div class="card vazio"><span class="e">⌛</span>Esta reserva ' + (c.status === 'expirado' ? 'expirou' : 'foi cancelada') + ' e os números foram liberados.</div><button class="btn" onclick="ir(\'comprar\')">🛒 Comprar de novo</button>';
+      $('app').innerHTML = h; return;
+    }
+    h += '<div class="card neon-r"><h3>💠 Pagamento via Pix</h3>';
+    if (c.modo === 'auto') {
+      h += '<p class="muted" style="margin-bottom:8px">Escaneie o QR Code ou copie o código Pix.</p><div class="pixbox"><div class="qr">' + (c.qr ? '<img src="' + esc(c.qr) + '">' : '📱') + '</div>' +
+        '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px">🔑 Pix Copia e Cola</div><div class="copia"><div>' + esc(c.copiaCola) + '</div><button onclick="copiar(window._cc,\'📋 Código Pix copiado!\')">📋</button></div>' +
+        '<div class="aguard">⏳ Aguardando pagamento...</div><div class="muted">Após o pagamento, sua cartela é confirmada automaticamente.</div></div></div>' +
+        '<div style="text-align:center;margin-top:8px" class="timer" id="tmr"></div></div>' +
+        '<button class="btn" onclick="copiar(window._cc,\'📋 Código Pix copiado!\')">📋 Copiar código Pix</button>';
+      window._cc = c.copiaCola;
+      pollPix = setInterval(function(){ api('GET', '/api/compras/' + c.id).then(function(x){ if (x.ok && x.compra.status === 'pago') pagou(x.compra); else if (x.ok && x.compra.status !== 'pendente') rota(); }); }, 8000);
+    } else {
+      h += '<p class="muted" style="margin-bottom:8px">Faça um Pix de <b style="color:#ffe600">' + brl(c.valor) + '</b> para a chave abaixo e depois toque em "Já paguei".</p>' +
+        '<div style="font-weight:800;font-size:13px">🔑 Chave Pix' + (CFG.nomeRecebedor ? ' — ' + esc(CFG.nomeRecebedor) : '') + '</div>' +
+        '<div class="copia"><div style="font-size:15px">' + esc(CFG.chavePix || 'Chave não configurada') + '</div><button onclick="copiar(CFG.chavePix,\'📋 Chave Pix copiada!\')">📋</button></div>' +
+        (c.avisouPago ? '<div class="aguard" style="margin-top:8px">⏳ Aguardando o organizador confirmar seu pagamento...</div><div class="muted">Assim que for confirmado, sua cartela aparece em Meus Bilhetes.</div>'
+          : '<div style="text-align:center;margin-top:8px" class="timer" id="tmr"></div>') + '</div>' +
+        (c.avisouPago ? '' : '<button class="btn" onclick="aviseiPagamento(' + c.id + ')">✅ Já Paguei, Confirmar Compra ›</button>');
+      pollPix = setInterval(function(){ api('GET', '/api/compras/' + c.id).then(function(x){ if (x.ok && x.compra.status === 'pago') pagou(x.compra); }); }, 10000);
+    }
+    h += '<button class="btn cz peq" onclick="cancelarCompra(' + c.id + ')">Cancelar e liberar os números</button>';
+    $('app').innerHTML = h;
+    if ($('tmr')) {
+      var fim = new Date(c.expiraEm).getTime();
+      var at = function(){ var r = Math.max(0, Math.floor((fim - Date.now()) / 1000)); if (!$('tmr')) return clearInterval(timerPix);
+        $('tmr').textContent = r > 0 ? '⏱️ Reserva expira em ' + Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0') : '⌛ Tempo esgotado';
+        if (r <= 0) { clearInterval(timerPix); setTimeout(rota, 25000); } };
+      at(); timerPix = setInterval(at, 1000);
+    }
+  });
+}
+function aviseiPagamento(id){
+  api('POST', '/api/compras/' + id + '/avisei').then(function(d){ if (!d.ok) return toast('❌ ' + d.erro, true); toast('✅ Avisamos o organizador!'); rota(); });
+}
+function cancelarCompra(id){
+  if (!confirm('Cancelar esta compra e liberar os números?')) return;
+  api('POST', '/api/compras/' + id + '/cancelar').then(function(d){ if (!d.ok) return toast('❌ ' + d.erro, true); PEND = Math.max(0, PEND - 1); toast('Compra cancelada'); ir('comprar'); });
+}
+function pagou(c){ clearInterval(pollPix); PEND = Math.max(0, PEND - 1); ir('confirmada/' + c.id); }
+
+// ================== CONFIRMADA ==================
+function tConfirmada(id){
+  topo(true); nav('bilhetes');
+  api('GET', '/api/compras/' + id).then(function(d){
+    if (!d.ok) { $('app').innerHTML = '<div class="card vazio">' + esc(d.erro) + '</div>'; return; }
+    var c = d.compra, s = SORTEIOS.find(function(x){ return x.id === c.sorteioId; });
+    $('app').innerHTML = '<div class="card" style="text-align:center;padding:18px 12px"><div class="ok-ico">✔</div>' +
+      '<div class="titulo-font" style="font-size:34px;font-weight:800;font-style:italic;text-shadow:0 0 16px #ff2a3a">Compra Confirmada!</div>' +
+      '<div style="font-weight:800;margin-bottom:12px">Sua' + (c.qtd > 1 ? 's cartelas foram adquiridas' : ' cartela foi adquirida') + ' com sucesso.</div>' +
+      c.cartelas.map(function(x){ return '<div class="card lin" style="text-align:left;align-items:center">' + cartelaHtml(x.numero, null, true) +
+        '<div style="flex:1;font-size:14px;line-height:1.7;padding-left:6px">' + (s ? '📅 Sorteio: <b>' + dt(s.dataHora) + '</b><br>' : '') +
+        '# Números: <b style="font-size:17px">' + x.numeros.join(' - ') + '</b><br>🍀 Chances: <b>4</b></div></div>'; }).join('') +
+      '<div style="font-weight:800">🏷️ Valor pago: <span class="valor" style="font-size:28px">' + brl(c.valor) + '</span></div>' +
+      '<div class="pill p-ok" style="margin:12px auto;font-size:17px">✔ Pagamento Aprovado via Pix</div>' +
+      '<p style="font-weight:700">Sua cartela já está em "Meus Bilhetes" e você poderá acompanhar o sorteio em tempo real.</p>' +
+      '<div class="lin"><button class="btn az" onclick="ir(\'bilhetes\')">🎟️ Meus Bilhetes</button><button class="btn vm" onclick="ir(\'aovivo\')">📡 Acompanhar</button></div>' +
+      '<button class="btn cz" onclick="ir(\'inicio\')">🏠 Voltar ao Início</button></div>';
+  });
+}
+
+// ================== MEUS BILHETES ==================
+var filtroBil = 'todos';
+function tBilhetes(){
+  topo(true); nav('bilhetes');
+  if (!TOKEN) {
+    $('app').innerHTML = '<div class="faixa"><h1>🎟️ Meus Bilhetes</h1></div><div class="card vazio"><span class="e">🔒</span>Entre na sua conta para ver suas cartelas.<button class="btn" onclick="pedirLogin()">Entrar / Cadastrar</button></div>'; return;
+  }
+  $('app').innerHTML = '<div class="carreg">Carregando...</div>';
+  api('GET', '/api/meus-bilhetes').then(function(d){
+    if (d._status === 401) { sair(); return; }
+    if (!d.ok) { $('app').innerHTML = '<div class="card vazio">' + esc(d.erro) + '</div>'; return; }
+    var B = d.bilhetes;
+    var classif = function(b){
+      if (b.premios.length) return 'premiado';
+      if (b.status === 'pago') return b.sorteio.status === 'finalizado' ? 'encerrado' : 'confirmada';
+      if (b.status === 'pendente') return 'pendente';
+      return 'cancelado';
+    };
+    var filt = { todos: function(){ return true; }, andamento: function(b){ var c = classif(b); return c === 'confirmada' || c === 'pendente'; }, premiados: function(b){ return classif(b) === 'premiado'; }, cancelados: function(b){ return classif(b) === 'cancelado'; } };
+    var lista = B.filter(filt[filtroBil]);
+    var pill = function(b){
+      var c = classif(b);
+      if (c === 'premiado') return '<span class="pill p-pre">🏆 Premiada</span>';
+      if (c === 'confirmada') return '<span class="pill p-ok">✔ Confirmada</span>';
+      if (c === 'encerrado') return '<span class="pill p-and">Sorteio encerrado</span>';
+      if (c === 'pendente') return '<span class="pill p-pend">⏳ ' + (b.avisouPago ? 'Confirmando pagamento' : 'Aguardando pagamento') + '</span>';
+      return '<span class="pill p-canc">✕ ' + (b.status === 'expirado' ? 'Expirada' : 'Cancelada') + '</span>';
+    };
+    var aba = function(k, e, t){ return '<button class="aba' + (filtroBil === k ? ' on' : '') + '" onclick="filtroBil=\'' + k + '\';tBilhetes()"><span class="e">' + e + '</span>' + t + '</button>'; };
+    window._bil = B;
+    $('app').innerHTML = '<div class="faixa"><h1>🎟️ Meus Bilhetes</h1><p>Acompanhe suas cartelas, números e o status de cada compra.</p></div>' +
+      '<div class="abas">' + aba('todos', '🎟️', 'Todos') + aba('andamento', '⏳', 'Em Andamento') + aba('premiados', '🏆', 'Premiados') + aba('cancelados', '✕', 'Cancelados') + '</div>' +
+      (lista.length ? lista.map(function(b){
+        var i = B.indexOf(b);
+        return '<div class="card bil">' + cartelaHtml(b.numero, null, true) + '<div class="info">📅 Sorteio: <b>' + dt(b.sorteio.dataHora) + '</b><br># Números: <b style="font-size:16px">' + b.numeros.join(' - ') + '</b><br>🍀 Chances: <b>4</b><br>' + pill(b) +
+          (b.premios.length ? '<div style="color:var(--ouro);font-weight:900;margin-top:4px">🏆 ' + b.premios.map(function(p){ return p.ordem + 'º prêmio: ' + esc(p.descricao) + ' (nº ' + p.numero + ')'; }).join('<br>') + '</div>' : '') + '</div>' +
+          (b.status === 'pendente' ? '<button class="ver" onclick="ir(\'pagamento/' + b.compraId + '\')"><span class="e">💠</span>Pagar</button>' : '<button class="ver" onclick="verCartela(' + i + ')"><span class="e">👁️</span>Ver Cartela</button>') + '</div>';
+      }).join('') : '<div class="card vazio"><span class="e">🎟️</span>Nenhuma cartela aqui.<button class="btn" onclick="ir(\'comprar\')">🛒 Comprar Cartela</button></div>');
+    PEND = new Set(B.filter(function(b){ return b.status === 'pendente'; }).map(function(b){ return b.compraId; })).size; topo(true);
+  });
+}
+function verCartela(i){
+  var b = window._bil[i];
+  abrirModal('<div style="max-width:260px;margin:0 auto">' + cartelaHtml(b.numero, b.numeros) + '</div>' +
+    '<p style="text-align:center;margin-top:14px;font-weight:800">' + esc(b.sorteio.titulo) + '<br>' + dt(b.sorteio.dataHora) + '</p>' +
+    (b.premios.length ? '<p style="text-align:center;color:var(--ouro);font-weight:900">🏆 ' + b.premios.map(function(p){ return esc(p.descricao); }).join(', ') + '</p>' : '') +
+    '<button class="btn cz" onclick="fecharModal()">Fechar</button>');
+}
+
+// ================== RESULTADOS ==================
+var abaRes = 'dia';
+function tResultados(){
+  topo(true); nav('resultados');
+  $('app').innerHTML = '<div class="carreg">Carregando...</div>';
+  api('GET', '/api/resultados?limite=30').then(function(d){
+    var L = (d.sorteios || []);
+    var aba = function(k, e, t){ return '<button class="aba' + (abaRes === k ? ' on' : '') + '" onclick="abaRes=\'' + k + '\';tResultados()"><span class="e">' + e + '</span>' + t + '</button>'; };
+    var h = '<div class="faixa"><h1>🏆 Resultados dos Sorteios</h1><p>Confira os números sorteados, ganhadores e prêmios.</p></div>' +
+      '<div class="abas">' + aba('dia', '🏆', 'Resultado<br>do Dia') + aba('ant', '📅', 'Resultados<br>Anteriores') + '<button class="aba" onclick="ir(\'consultar\')"><span class="e">🔍</span>Consultar<br>Cartela</button></div>';
+    if (!L.length) { $('app').innerHTML = h + '<div class="card vazio"><span class="e">🎱</span>Ainda não há resultados.</div>'; return; }
+    if (abaRes === 'dia') {
+      h += blocoResultado(L[0]);
+      if (L.length > 1) h += '<div class="card neon-r"><h3>🔄 Últimos Resultados</h3>' + tabelaRes(L.slice(1, 6)) + '</div>';
+    } else {
+      h += L.map(blocoResultado).join('');
+    }
+    $('app').innerHTML = h;
+  });
+}
+function blocoResultado(s){
+  var g = s.sorteados.filter(function(x){ return x.resultado === 'ganhou'; });
+  return '<div class="card neon-r"><div class="entre" style="margin-bottom:8px"><span class="titulo-font" style="font-size:20px;font-weight:800;font-style:italic">📅 ' + esc(s.titulo) + '</span>' +
+    '<span class="pill p-pre" style="font-size:13px">' + dia(s.dataHora) + ' ⏰ ' + hora(s.dataHora) + '</span></div>' +
+    (s.status === 'ao_vivo' ? '<div class="pill p-ok" style="margin-bottom:8px">🔴 Em andamento</div>' : '') +
+    '<div class="titulo-font" style="text-align:center;font-size:20px;font-weight:800;font-style:italic;margin-bottom:6px">Números Sorteados</div>' +
+    '<div class="bolas" style="margin-bottom:10px">' + (s.sorteados.length ? s.sorteados.map(function(x){ return '<span class="bola pq ' + (x.resultado === 'ganhou' ? 'g' : 'nv') + '" title="' + (x.resultado === 'ganhou' ? 'Premiado' : 'Não vendido') + '">' + x.numero + '</span>'; }).join('') : '<span class="muted">Nenhum número ainda</span>') + '</div>' +
+    (s.sorteados.some(function(x){ return x.resultado !== 'ganhou'; }) ? '<p class="muted" style="text-align:center;margin-bottom:8px">Números riscados: não vendidos (sorteado de novo)</p>' : '') +
+    s.premios.map(function(p){
+      return '<div class="card neon-o" style="margin-bottom:8px"><div class="gan" style="padding:0"><div class="medal m' + Math.min(p.ordem, 4) + '">' + p.ordem + 'º</div>' +
+        (p.ganhador ? '<div class="avatar">' + iniciais(p.ganhador.nome) + '</div><div class="nm"><div class="n">' + esc(p.ganhador.nome) + '</div><div class="muted">📍 ' + esc(p.ganhador.cidade || '') + '</div><div class="muted">Cartela ' + p.ganhador.cartela + ' • nº <b style="color:#fff">' + p.numeroSorteado + '</b></div></div>'
+          : '<div class="nm muted">Aguardando ganhador</div>') + '</div>' +
+        '<div class="prem-res"><span><span class="muted" style="font-weight:800">Prêmio: </span><b style="color:var(--ouro)">' + esc(p.descricao) + '</b></span>' +
+        '<span style="text-align:right;flex:none">' + (p.valor ? '<b style="color:#ffe600">' + brl(p.valor) + '</b><br>' : '') + (p.ganhador ? '<span class="muted" style="font-size:12px">' + (p.entregue ? '✅ Entregue' : '⏳ A entregar') + '</span>' : '') + '</span></div></div>';
+    }).join('') + '</div>';
+}
+function tabelaRes(L){
+  return '<table class="tb"><tr><th>Data</th><th>Números premiados</th><th>Ganhador</th><th>Status</th></tr>' + L.map(function(s){
+    var p1 = s.premios.find(function(p){ return p.ganhador; });
+    return '<tr><td>' + dia(s.dataHora) + '<br>' + hora(s.dataHora) + '</td><td>' + s.premios.filter(function(p){ return p.numeroSorteado; }).map(function(p){ return '<span class="mini">' + p.numeroSorteado + '</span>'; }).join('') + '</td>' +
+      '<td>' + (p1 ? esc(p1.ganhador.nome) + '<br><span class="muted">' + esc(p1.ganhador.cidade || '') + '</span>' : '-') + (s.premios.filter(function(p){ return p.ganhador; }).length > 1 ? '<br><span class="muted">+' + (s.premios.filter(function(p){ return p.ganhador; }).length - 1) + ' ganhador(es)</span>' : '') + '</td>' +
+      '<td>' + (s.premios.every(function(p){ return !p.ganhador || p.entregue; }) ? '✅ Pago' : '⏳') + '</td></tr>';
+  }).join('') + '</table>';
+}
+
+// ================== CONSULTAR ==================
+function tConsultar(){
+  topo(true, true); nav('resultados');
+  $('app').innerHTML = '<div class="faixa azul"><h1>🔍 Consultar Cartela</h1><p>Digite o número da cartela (ex: 0001234)</p></div>' +
+    '<div class="card"><div class="campo"><input id="qNum" inputmode="numeric" placeholder="Número da cartela" maxlength="7"></div><button class="btn az" onclick="consultar()">Consultar</button></div><div id="qRes"></div>';
+}
+function consultar(){
+  api('GET', '/api/cartela/' + so($('qNum').value)).then(function(d){
+    if (!d.ok) { $('qRes').innerHTML = '<div class="card vazio">❌ ' + esc(d.erro) + '</div>'; return; }
+    var c = d.cartela;
+    $('qRes').innerHTML = '<div class="card"><div style="max-width:240px;margin:0 auto">' + cartelaHtml(c.numero, c.numeros) + '</div><p style="text-align:center;margin-top:12px;font-weight:800">' + esc(c.sorteio.titulo) + ' — ' + dt(c.sorteio.dataHora) +
+      '<br>Dono: ' + esc(c.dono) + (c.cidade ? ' (' + esc(c.cidade) + ')' : '') + '</p>' +
+      (c.premios.length ? '<p style="text-align:center;color:var(--ouro);font-weight:900;font-size:18px">🏆 ' + c.premios.map(function(p){ return p.ordem + 'º prêmio: ' + esc(p.descricao); }).join('<br>') + '</p>' : '<p class="muted" style="text-align:center">' + (c.sorteio.status === 'finalizado' ? 'Não foi premiada' : 'Concorrendo') + '</p>') + '</div>';
+  });
+}
+
+// ================== AO VIVO ==================
+var SV = null;
+function tAoVivo(){
+  topo(true); nav('aovivo');
+  var s = SORTEIOS.find(function(x){ return x.status === 'ao_vivo'; }) || SORTEIOS.find(function(x){ return x.status === 'encerrado'; }) || SORTEIOS[0];
+  if (!s) { $('app').innerHTML = '<div class="faixa"><h1>📡 Sorteio Online</h1></div><div class="card vazio"><span class="e">📡</span>Nenhum sorteio programado.<br>Veja os <a class="lnk" href="#resultados">resultados anteriores</a>.</div>'; return; }
+  aoVivoId = s.id; SV = s;
+  if (SOCK) SOCK.emit('entrar_sorteio', s.id);
+  desenharAoVivo();
+}
+function desenharAoVivo(girando){
+  var s = SV; if (!s) return;
+  var atual = s.premios.find(function(p){ return !p.ganhador; });
+  var ult = s.sorteados[s.sorteados.length - 1];
+  var yt = ytEmbed(s.youtube);
+  var cores = ['#ff3b4a', '#ffc928', '#2f6bff', '#16c45a', '#9b3dff', '#ff8a1f', '#00c2ff'];
+  var bolinhas = '';
+  for (var i = 0; i < 9; i++) bolinhas += '<span class="b" style="--c:' + cores[i % 7] + ';left:' + (20 + (i * 37) % 130) + 'px;top:' + (25 + (i * 53) % 130) + 'px;--x:' + ((i % 3) - 1) * 26 + 'px;--y:' + ((i % 2) ? 22 : -22) + 'px;animation-delay:-' + (i * .3) + 's">' + String((i * 1373 + 421) % 10000).padStart(4, '0') + '</span>';
+  var meus = window._meusNums || [];
+  $('app').innerHTML = '<div class="faixa"><h1>🍀 Sorteio Online 🍀</h1><p>' + (s.status === 'ao_vivo' ? 'Acompanhe o sorteio em tempo real!' : s.status === 'finalizado' ? 'Sorteio encerrado' : 'O sorteio começa em ' + dt(s.dataHora)) + '</p></div>' +
+    (yt ? '<div class="yt"><iframe src="' + yt + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>' : '') +
+    '<div class="ao-grid"><div class="card" style="text-align:center"><div class="globo' + (girando ? ' girando' : '') + '">' + bolinhas + '</div><div class="base-globo"></div>' +
+      '<div class="muted" style="margin-top:10px;font-weight:800">Último número</div><div class="ultimo" id="ultNum">' + (ult ? ult.numero : '----') + '</div>' +
+      (ult ? '<div class="pill ' + (ult.resultado === 'ganhou' ? 'p-pre' : 'p-canc') + '" style="margin-top:4px">' + (ult.resultado === 'ganhou' ? '🏆 Premiado!' : '✕ Não vendido — sorteia de novo') + '</div>' : '') + '</div>' +
+    '<div class="card"><div class="stats">' +
+      '<div class="stat"><span class="e">👥</span><span>Cartelas<b>' + s.cartelasVendidas.toLocaleString('pt-BR') + '</b></span></div>' +
+      '<div class="stat"><span class="e">🎟️</span><span>Sorteando<b>' + (atual ? atual.ordem + 'º prêmio' : 'Encerrado') + '</b></span></div>' +
+      '<div class="stat"><span class="e">📅</span><span>Data<b>' + dia(s.dataHora) + '</b></span></div>' +
+      '<div class="stat"><span class="e">⏰</span><span>Horário<b>' + hora(s.dataHora) + '</b></span></div></div>' +
+      (atual ? '<div class="principal" style="margin-top:14px;padding:12px"><div class="tag" style="font-size:16px">' + atual.ordem + 'º Prêmio</div><div class="d" style="margin-top:6px;color:var(--ouro);font-size:20px">' + esc(atual.descricao) + '</div>' + (atual.valor ? '<div class="v" style="font-size:32px">' + brl(atual.valor) + '</div>' : '') + '</div>' : '') +
+    '</div></div>' +
+    '<div class="card neon-r"><h3>✅ Números Sorteados</h3><div class="bolas">' + (s.sorteados.length ? s.sorteados.slice().reverse().map(function(x){ return '<span class="bola pq ' + (x.resultado === 'ganhou' ? 'g' : 'nv') + (meus.indexOf(x.numero) >= 0 ? ' verm' : '') + '">' + x.numero + '</span>'; }).join('') : '<span class="muted">Aguardando o primeiro número...</span>') + '</div></div>' +
+    '<div class="card"><h3>🏆 Prêmios</h3>' + s.premios.map(function(p){
+      return '<div class="entre" style="padding:8px 0;border-bottom:1px solid #ffffff14"><span><b>' + p.ordem + 'º</b> ' + esc(p.descricao) + (p.valor ? ' — ' + brl(p.valor) : '') + '</span>' +
+        (p.ganhador ? '<span style="text-align:right;color:var(--ouro);font-weight:900">' + esc(p.ganhador.nome) + '<br><span class="muted">nº ' + p.numeroSorteado + '</span></span>' : '<span class="muted">—</span>') + '</div>';
+    }).join('') + '</div>' +
+    '<button class="btn" onclick="ir(\'comprar\')">🛒 Comprar Cartela</button>';
+}
+function carregarMeusNumeros(){
+  if (!TOKEN) return;
+  api('GET', '/api/meus-bilhetes').then(function(d){
+    if (!d.ok) return;
+    window._meusNums = [];
+    d.bilhetes.forEach(function(b){ if (b.status === 'pago' && b.sorteio.status !== 'finalizado') window._meusNums = window._meusNums.concat(b.numeros); });
+    PEND = new Set(d.bilhetes.filter(function(b){ return b.status === 'pendente'; }).map(function(b){ return b.compraId; })).size;
+  });
+}
+function mostrarNumero(r){
+  var g = r.tipo === 'ganhou';
+  var meu = (window._meusNums || []).indexOf(r.numero) >= 0;
+  var el = document.createElement('div'); el.className = 'flash';
+  el.innerHTML = '<div class="cx"><div class="muted" style="font-weight:900;font-size:16px">Número sorteado</div><div class="ultimo" style="font-size:90px">' + r.numero + '</div>' +
+    (g ? '<div class="principal" style="margin-top:20px"><div class="tag">🏆 ' + r.premio.ordem + 'º Prêmio</div><div class="d" style="margin-top:8px;font-size:22px">' + esc(r.ganhador.nome) + '</div><div class="muted">📍 ' + esc(r.ganhador.cidade || '') + ' • Cartela ' + r.ganhador.cartela + '</div><div style="color:var(--ouro);font-weight:900;font-size:20px;margin-top:6px">' + esc(r.premio.descricao) + '</div></div>' +
+      (meu ? '<div class="titulo-font" style="font-size:30px;color:#5cff8f;margin-top:14px">🎉 É VOCÊ! PARABÉNS! 🎉</div>' : '')
+      : '<div class="pill p-canc" style="font-size:20px;margin-top:16px">✕ Não vendido</div><div class="muted" style="margin-top:8px">Vai ser sorteado outro número</div>') + '</div>';
+  document.body.appendChild(el);
+  el.onclick = function(){ el.remove(); };
+  setTimeout(function(){ el.remove(); }, g ? 7000 : 3500);
+}
+
+// ================== PRÊMIOS ==================
+function tPremios(){
+  topo(true); nav('');
+  var s = SORTEIOS.find(function(x){ return x.status === 'aberto' && x.premios.length; }) || SORTEIOS.find(function(x){ return x.premios.length; }) || SORTEIOS[0];
+  if (!s || !s.premios.length) { $('app').innerHTML = '<div class="faixa azul"><h1>🏆 Prêmios do Sorteio</h1></div><div class="card vazio"><span class="e">🎁</span>Prêmios ainda não divulgados.</div>'; return; }
+  var p1 = s.premios[0], resto = s.premios.slice(1);
+  $('app').innerHTML = '<div class="faixa azul"><h1>🏆 Prêmios do Sorteio</h1><p>' + esc(s.titulo) + ' — ' + dt(s.dataHora) + '</p></div>' +
+    '<div class="principal" style="margin-top:26px"><div class="tag">👑 Prêmio Principal</div>' + (p1.imagem ? '<img src="' + esc(p1.imagem) + '">' : '<div style="font-size:60px;margin-top:6px">' + emojiPremio(p1.descricao + (p1.valor ? ' r$' : '')) + '</div>') +
+      (p1.valor ? '<div class="v">' + brl(p1.valor) + '</div>' : '') + '<div class="d">' + esc(p1.descricao) + '</div></div>' +
+    (resto.length ? '<div class="card" style="margin-top:14px"><h3 style="justify-content:center">🎁 Demais Prêmios</h3><div class="prs">' + resto.map(function(p){
+      return '<div class="pr">' + (p.imagem ? '<img src="' + esc(p.imagem) + '">' : '<div class="em">' + emojiPremio(p.descricao) + '</div>') + '<div>' + esc(p.descricao) + '</div>' + (p.valor ? '<div style="color:var(--ouro)">' + brl(p.valor) + '</div>' : '') + '<span class="o">' + p.ordem + 'º Prêmio</span></div>';
+    }).join('') + '</div></div>' : '') +
+    '<button class="btn" onclick="ir(\'comprar\')">🎟️ Comprar Cartela ›</button>';
+}
+
+// ================== GANHADORES ==================
+function tGanhadores(){
+  topo(true); nav('');
+  $('app').innerHTML = '<div class="carreg">Carregando...</div>';
+  api('GET', '/api/ganhadores?limite=50').then(function(d){
+    var G = d.ganhadores || [];
+    $('app').innerHTML = '<div class="faixa azul"><h1>🏆 Ganhadores</h1><p>Confira os últimos sorteios e os premiados!</p></div>' +
+      '<div class="abas"><button class="aba on"><span class="e">🏆</span>Últimos<br>Ganhadores</button><button class="aba" onclick="abaRes=\'ant\';ir(\'resultados\')"><span class="e">📅</span>Todos os<br>Sorteios</button><button class="aba" onclick="ir(\'regulamento\')"><span class="e">📜</span>Regulamento</button></div>' +
+      (G.length ? G.map(function(g){
+        return '<div class="card gan"><div class="medal m' + Math.min(g.ordem, 4) + '">' + g.ordem + 'º</div><div class="avatar">' + iniciais(g.nome) + '</div>' +
+          '<div class="nm"><div class="n">' + esc(g.nome) + '</div><div class="muted">📍 ' + esc(g.cidade || '') + '</div><span class="data-pill">📅 ' + dia(g.sorteio.dataHora) + '</span></div>' +
+          '<div class="p"><span class="muted" style="font-weight:800">Prêmio:</span><b>' + esc(g.descricao) + '</b>' + (g.valor ? '<b>' + brl(g.valor) + '</b>' : '') + '<span class="muted" style="font-size:12px">nº ' + g.numero + (g.entregue ? ' • ✅ entregue' : '') + '</span></div>' +
+          (g.imagem ? '<img class="img" src="' + esc(g.imagem) + '">' : '<span class="img">' + emojiPremio(g.descricao) + '</span>') + '</div>';
+      }).join('') : '<div class="card vazio"><span class="e">🏆</span>Ainda não há ganhadores.</div>');
+  });
+}
+
+// ================== CONTA / REGULAMENTO ==================
+function tConta(){
+  topo(true); nav('conta');
+  if (!TOKEN) { $('app').innerHTML = '<div class="faixa"><h1>👤 Minha Conta</h1></div><div class="card">' + formCadastro(true) + '</div>'; return; }
+  api('GET', '/api/eu').then(function(d){
+    if (!d.ok) { sair(); return; }
+    EU = d.jogador;
+    $('app').innerHTML = '<div class="faixa"><h1>👤 Minha Conta</h1></div><div class="card" style="text-align:center"><div class="avatar" style="width:80px;height:80px;font-size:34px;margin:0 auto 8px">' + iniciais(EU.nome) + '</div>' +
+      '<div class="titulo-font" style="font-size:24px;font-weight:800">' + esc(EU.nome) + '</div><div class="muted">CPF ' + fmtCpf(EU.cpf) + '</div></div>' +
+      '<div class="card"><div class="campo"><label>Telefone</label><input id="eTel" value="' + fmtTel(EU.telefone) + '" oninput="this.value=fmtTel(this.value)"></div>' +
+      '<div class="campo"><label>E-mail</label><input id="eEmail" value="' + esc(EU.email) + '"></div>' +
+      '<div class="campo"><label>Cidade</label><input id="eCid" value="' + esc(EU.cidade || '') + '"></div>' +
+      '<p class="muted" style="margin-bottom:6px">⚠️ Se mudar o telefone, use o novo para entrar.</p>' +
+      '<button class="btn az peq" onclick="salvarConta()">Salvar</button></div>' +
+      '<button class="btn cz" onclick="ir(\'bilhetes\')">🎟️ Meus Bilhetes</button><button class="btn vm peq" onclick="sair()">Sair da conta</button>';
+  });
+}
+function salvarConta(){
+  api('PUT', '/api/eu', { telefone: $('eTel').value, email: $('eEmail').value, cidade: $('eCid').value }).then(function(d){ toast(d.ok ? '✅ Dados salvos' : '❌ ' + d.erro, !d.ok); });
+}
+function tRegulamento(){
+  topo(true, true); nav('');
+  $('app').innerHTML = '<div class="faixa azul"><h1>📜 Regulamento</h1></div><div class="card regul">' + (CFG.regulamento ? esc(CFG.regulamento) :
+    'Cada cartela tem 4 números de 4 dígitos (0000 a 9999). Nenhum número se repete entre cartelas do mesmo sorteio.\n\nO sorteio é feito ao vivo. Se o número sorteado estiver em qualquer um dos 4 números de uma cartela paga, ela ganha o prêmio da vez. Se o número não foi vendido, é sorteado outro até sair um ganhador.\n\nA reserva dos números vale por ' + (CFG.reservaMinutos || 15) + ' minutos. Se o pagamento não for feito nesse tempo, os números são liberados.') + '</div>';
+}
+
+// ================== INICIAR ==================
+function atualizarPend(){ carregarMeusNumeros(); }
+function carregarSorteios(){
+  return api('GET', '/api/sorteios').then(function(d){ if (d.ok) SORTEIOS = d.sorteios; });
+}
+function conectarSocket(){
+  if (typeof io === 'undefined') return;
+  SOCK = io({ transports: ['websocket', 'polling'] });
+  SOCK.on('connect', function(){ if (TOKEN) SOCK.emit('jogador', TOKEN); if (aoVivoId && location.hash.indexOf('aovivo') >= 0) SOCK.emit('entrar_sorteio', aoVivoId); });
+  SOCK.on('sorteios_mudou', function(){
+    carregarSorteios().then(function(){
+      var r = (location.hash || '#inicio').slice(1).split('/')[0];
+      if (r === 'inicio' || r === 'premios') rota();
+      if (r === 'aovivo') { var s = SORTEIOS.find(function(x){ return x.id === aoVivoId; }); if (!s || (s.status !== 'ao_vivo' && SORTEIOS.some(function(x){ return x.status === 'ao_vivo'; }))) tAoVivo(); }
+    });
+  });
+  SOCK.on('config_mudou', function(){ api('GET', '/api/config').then(function(d){ if (d.ok) { CFG = d.config; document.title = CFG.nome; } }); });
+  SOCK.on('sorteio', function(s){ if (s.id === aoVivoId) { SV = s; if (location.hash.indexOf('aovivo') >= 0) desenharAoVivo(); } });
+  SOCK.on('numero_sorteado', function(r){
+    if (location.hash.indexOf('aovivo') >= 0) { desenharAoVivo(true); mostrarNumero(r); }
+  });
+  SOCK.on('compra_paga', function(c){
+    PEND = Math.max(0, PEND - 1); carregarMeusNumeros();
+    var h = location.hash;
+    if (h.indexOf('pagamento/' + c.id) >= 0) pagou(c); else toast('✅ Pagamento confirmado! Cartela liberada.');
+  });
+  SOCK.on('compra_expirada', function(c){
+    PEND = Math.max(0, PEND - 1);
+    if (location.hash.indexOf('pagamento/' + c.id) >= 0) { toast('⌛ ' + (c.motivo || 'A reserva expirou'), true); rota(); }
+  });
+  SOCK.on('voce_ganhou', function(g){ setTimeout(function(){ toast('🎉 Sua cartela ' + g.cartela + ' ganhou o ' + g.premio.ordem + 'º prêmio!'); }, 7500); });
+}
+Promise.all([api('GET', '/api/config'), carregarSorteios()]).then(function(r){
+  if (r[0].ok) CFG = r[0].config;
+  document.title = CFG.nome || 'Cartela da Sorte';
+  if (CFG.corPrincipal) document.documentElement.style.setProperty('--verm', CFG.corPrincipal);
+  conectarSocket(); carregarMeusNumeros(); rota();
+});
+</script>
+</body>
+</html>
