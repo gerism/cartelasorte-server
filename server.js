@@ -8,6 +8,7 @@ const cors = require('cors');
 const { Server } = require('socket.io');
 const { pool, q, initDb } = require('./db');
 const { gateways, gatewayConfigurado } = require('./pagamentos');
+const QRCode = require('qrcode');
 
 const PORT = process.env.PORT || 3000;
 const DOMINIO = process.env.RAILWAY_PUBLIC_DOMAIN || process.env.DOMINIO || '';
@@ -31,7 +32,7 @@ async function salvarDono() {
   await q(`INSERT INTO sistema(chave, valor) VALUES('dono',$1) ON CONFLICT (chave) DO UPDATE SET valor=$1`, [DONO]);
 }
 
-const RESERVADOS = ['api', 'midia', 'socket.io', 'webhook', 'webhook-assinatura', 'admin', 'health', 'favicon.ico', 'robots.txt', 'index.html', 'sw.js', 'manifest', 'icones'];
+const RESERVADOS = ['api', 'midia', 'socket.io', 'webhook', 'webhook-assinatura', 'admin', 'health', 'favicon.ico', 'robots.txt', 'index.html', 'sw.js', 'manifest', 'icones', 'qr', 'cartaz'];
 
 const app = express();
 const server = http.createServer(app);
@@ -1045,6 +1046,59 @@ app.get('/manifest/:usuario.webmanifest', wrap(async (req, res) => {
       { src: '/icones/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   });
+}));
+// ===== QR Code e cartaz para imprimir =====
+const linkAbsoluto = (req, usuario) => `https://${DOMINIO || req.get('host')}/${usuario}`;
+app.get('/qr/:usuario.png', wrap(async (req, res) => {
+  const c = (await q(`SELECT usuario FROM contas WHERE usuario=$1`, [String(req.params.usuario).toLowerCase()])).rows[0];
+  if (!c) return res.sendStatus(404);
+  const t = Math.min(Math.max(parseInt(req.query.t) || 600, 200), 1500);
+  const png = await QRCode.toBuffer(linkAbsoluto(req, c.usuario), { width: t, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#060b2e', light: '#ffffff' } });
+  res.set('Content-Type', 'image/png').set('Cache-Control', 'public, max-age=3600');
+  if (req.query.baixar) res.set('Content-Disposition', `attachment; filename="qrcode-${c.usuario}.png"`);
+  res.send(png);
+}));
+app.get('/cartaz/:usuario', wrap(async (req, res) => {
+  const c = (await q(`SELECT * FROM contas WHERE usuario=$1`, [String(req.params.usuario).toLowerCase()])).rows[0];
+  if (!c) return res.status(404).send('Jogo não encontrado');
+  const cfg = cfgDe(c);
+  const s = (await q(`SELECT * FROM sorteios WHERE conta_id=$1 AND status IN ('aberto','encerrado') ORDER BY data_hora LIMIT 1`, [c.id])).rows[0];
+  const premios = s ? (await q(`SELECT ordem, descricao, valor FROM premios WHERE sorteio_id=$1 ORDER BY ordem`, [s.id])).rows : [];
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (k) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[k]));
+  const brl = (v) => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+  const quando = s ? new Date(s.data_hora).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' às') : '';
+  const link = linkAbsoluto(req, c.usuario);
+  res.send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cartaz - ${esc(cfg.nome)}</title>
+<style>
+@page{size:A4;margin:10mm}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,Helvetica,sans-serif;background:#ddd;color:#111}
+.folha{width:190mm;min-height:277mm;margin:10px auto;background:#fff;border:6px solid #e11d2e;border-radius:18px;padding:12mm 10mm;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6mm}
+.logo{max-width:150mm;max-height:55mm;object-fit:contain}
+h1{font-size:34pt;color:#c3101f;font-style:italic;line-height:1}
+.chamada{font-size:22pt;font-weight:900;color:#060b2e}
+.qr{width:105mm;height:105mm;border:4mm solid #ffc928;border-radius:8mm;padding:2mm;background:#fff}
+.passos{font-size:15pt;font-weight:700;line-height:1.5}
+.sorteio{background:#060b2e;color:#fff;border-radius:6mm;padding:5mm 8mm;width:100%}
+.sorteio b{color:#ffc928}
+.premios{font-size:14pt;margin-top:2mm}
+.link{font-size:12pt;color:#444;word-break:break-all}
+.botoes{text-align:center;margin:14px}
+.botoes button{font-size:18px;font-weight:bold;padding:12px 22px;border:0;border-radius:10px;background:#16a34a;color:#fff;margin:4px}
+@media print{body{background:#fff}.folha{margin:0;border-width:4px}.botoes{display:none}}
+</style></head><body>
+<div class="botoes"><button onclick="window.print()">🖨️ Imprimir / Salvar PDF</button></div>
+<div class="folha">
+${cfg.logoId ? `<img class="logo" src="/midia/${cfg.logoId}">` : `<h1>🍀 ${esc(cfg.nome)}</h1>`}
+<div class="chamada">COMPRE SUA CARTELA PELO CELULAR</div>
+<img class="qr" src="/qr/${c.usuario}.png?t=900">
+<div class="passos">📷 Aponte a câmera do celular para o QR Code<br>🎟️ Escolha seus 4 números ou use a surpresinha<br>💠 Pague com Pix e pronto!</div>
+${s ? `<div class="sorteio"><div style="font-size:18pt">📅 Sorteio: <b>${esc(quando)}</b></div><div style="font-size:18pt;margin-top:2mm">🎟️ Cartela: <b>${brl(s.valor_cartela)}</b></div>
+${premios.length ? `<div class="premios">🏆 ${premios.map((p) => `${p.ordem}º ${esc(p.descricao)}`).join(' &nbsp;•&nbsp; ')}</div>` : ''}</div>` : ''}
+${cfg.whatsapp ? `<div style="font-size:14pt;font-weight:700">💬 Dúvidas: WhatsApp ${esc(cfg.whatsapp)}</div>` : ''}
+<div class="link">${esc(link)}</div>
+</div></body></html>`);
 }));
 let HTML_JOGADOR = null;
 app.get('/:usuario', (req, res, next) => {
