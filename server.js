@@ -934,8 +934,37 @@ app.post('/api/adm/sorteios/:id/desfazer', adm, wrap(async (req, res) => {
 }));
 
 // ======================= PAINEL DO DONO (você) =======================
-const dono = (req, res, next) => (ADMIN_SENHA && (req.headers['x-senha'] === ADMIN_SENHA || req.query.senha === ADMIN_SENHA) ? next() : res.status(401).send('Não autorizado'));
-app.get('/admin', dono, wrap(async (req, res) => {
+// login do dono: tela com senha, guarda um cookie por 30 dias
+const tokenDono = () => crypto.createHmac('sha256', ADMIN_SENHA).update('dono-v1').digest('hex');
+function cookies(req) {
+  const o = {};
+  String(req.headers.cookie || '').split(';').forEach((p) => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); });
+  return o;
+}
+const donoOk = (req) => !!ADMIN_SENHA && (cookies(req).cs_dono === tokenDono() || req.headers['x-senha'] === ADMIN_SENHA);
+const dono = (req, res, next) => (donoOk(req) ? next() : res.status(401).json({ ok: false, erro: 'Entre de novo no painel' }));
+function telaLoginDono(res, erroMsg) {
+  res.status(erroMsg ? 401 : 200).send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel do dono</title>
+<style>body{font-family:sans-serif;background:#060b2e;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
+form{background:#13226e;border:2px solid #2a4bd8;border-radius:16px;padding:24px;width:90%;max-width:340px;text-align:center}
+input{width:100%;box-sizing:border-box;padding:13px;border-radius:10px;border:1px solid #456;font-size:17px;margin:12px 0}
+button{width:100%;padding:13px;border:0;border-radius:10px;background:#16a34a;color:#fff;font-size:17px;font-weight:bold}.e{color:#ff8a8f;font-weight:bold}</style>
+<form method="post" action="/admin/entrar"><div style="font-size:44px">🔐</div><h2>Painel do dono</h2>
+${erroMsg ? `<p class="e">${erroMsg}</p>` : ''}
+<input type="password" name="senha" placeholder="Senha" autofocus required><button>Entrar</button></form>`);
+}
+app.post('/admin/entrar', (req, res) => {
+  if (!ADMIN_SENHA) return telaLoginDono(res, 'Defina a variável ADMIN_SENHA no Railway.');
+  const ok = String(req.body?.senha || '') === ADMIN_SENHA;
+  setTimeout(() => {
+    if (!ok) return telaLoginDono(res, 'Senha incorreta');
+    res.set('Set-Cookie', `cs_dono=${tokenDono()}; Path=/admin; Max-Age=${30 * 86400}; HttpOnly; SameSite=Lax${DOMINIO ? '; Secure' : ''}`);
+    res.redirect('/admin');
+  }, ok ? 0 : 800);
+});
+app.get('/admin/sair', (_, res) => { res.set('Set-Cookie', 'cs_dono=; Path=/admin; Max-Age=0'); res.redirect('/admin'); });
+app.get('/admin', wrap(async (req, res) => {
+  if (!donoOk(req)) return telaLoginDono(res);
   const r = await q(`SELECT c.*, (SELECT COUNT(*)::int FROM sorteios WHERE conta_id=c.id) AS n_sorteios,
     (SELECT COALESCE(SUM(valor),0) FROM compras WHERE conta_id=c.id AND status='pago') AS vendido,
     (SELECT COUNT(*)::int FROM jogadores WHERE conta_id=c.id) AS n_jogadores
@@ -946,6 +975,7 @@ app.get('/admin', dono, wrap(async (req, res) => {
   res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Contas</title>
   <style>label{font-size:13px;font-weight:bold}label input{display:block;width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:1px solid #456;margin-top:3px;font-size:15px}body{font-family:sans-serif;background:#0b1650;color:#fff;padding:10px;max-width:1000px;margin:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #345;padding:6px;vertical-align:top}
   button{padding:6px 9px;border:0;border-radius:6px;background:#1f5bff;color:#fff;font-weight:bold;margin:2px}.v{background:#c3101f}.c{background:#555}a{color:#ffc928}</style>
+  <div style="text-align:right"><a href="/admin/sair" style="color:#ff8a8f;font-weight:bold">Sair</a></div>
   <h2>⚙️ Valores da licença</h2>
   <div style="background:#13226e;padding:12px;border-radius:10px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 14px">
   <label>Mensalidade (R$)<input id="d_valor" value="${String(Number(DONO.valorAssinatura).toFixed(2)).replace('.', ',')}"></label>
@@ -962,9 +992,9 @@ app.get('/admin', dono, wrap(async (req, res) => {
   <td>${f(c.criado_em)}<br>${f(c.visto_em)}</td>
   <td><button onclick="p('liberar',${c.id},{dias:30})">+30 dias</button><button class="c" onclick="ns(${c.id})">Nova senha</button>
   <button class="v" onclick="p('${c.bloqueado ? 'desbloquear' : 'bloquear'}',${c.id})">${c.bloqueado ? 'Desbloquear' : 'Bloquear'}</button></td></tr>`).join('')}</table>
-  <script>var S=${JSON.stringify(String(req.query.senha || ''))};
-  function p(a,id,b){fetch('/admin/contas/'+id+'/'+a,{method:'POST',headers:{'Content-Type':'application/json','x-senha':S},body:JSON.stringify(b||{})}).then(r=>r.json()).then(d=>d.ok?location.reload():alert(d.erro))}
-  function salvarDono(){fetch('/admin/config',{method:'POST',headers:{'Content-Type':'application/json','x-senha':S},body:JSON.stringify({valorAssinatura:d_valor.value.split('.').join('').replace(',','.'),trialDias:d_trial.value,diasAssinatura:d_dias.value,chavePix:d_pix.value,whatsapp:d_wpp.value,mpToken:d_mp.value})}).then(r=>r.json()).then(d=>{if(d.ok){alert('Valores salvos!');location.reload()}else alert(d.erro)})}
+  <script>var S='';
+  function p(a,id,b){fetch('/admin/contas/'+id+'/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).then(d=>d.ok?location.reload():alert(d.erro))}
+  function salvarDono(){fetch('/admin/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valorAssinatura:d_valor.value.split('.').join('').replace(',','.'),trialDias:d_trial.value,diasAssinatura:d_dias.value,chavePix:d_pix.value,whatsapp:d_wpp.value,mpToken:d_mp.value})}).then(r=>r.json()).then(d=>{if(d.ok){alert('Valores salvos!');location.reload()}else alert(d.erro)})}
   function ns(id){var s=prompt('Nova senha para essa conta (mínimo 6):');if(s)p('senha',id,{senha:s})}</script>`);
 }));
 app.post('/admin/config', dono, wrap(async (req, res) => {
