@@ -32,11 +32,11 @@ input,select,textarea{font-family:inherit}
 .topo .ico{position:absolute;top:14px;width:42px;height:42px;border-radius:12px;background:#ffffff12;display:flex;align-items:center;justify-content:center;font-size:22px}
 .topo .menu{left:10px}.topo .sino{right:10px}
 .sino .bolinha{position:absolute;top:-4px;right:-4px;background:var(--verm);border-radius:50%;min-width:20px;height:20px;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg)}
-.logo-img{max-height:74px;max-width:100%;object-fit:contain;filter:drop-shadow(0 4px 14px #000a)}
+.logo-img{max-height:96px;max-width:100%;object-fit:contain;filter:drop-shadow(0 4px 14px #000a);display:block;margin:0 auto}
 .nome-jogo{font-family:'Baloo 2','Arial Black',sans-serif;font-weight:800;line-height:.95;font-size:34px;letter-spacing:-.5px;text-shadow:0 3px 0 #0006,0 0 22px #4da3ff88}
 .nome-jogo .b{background:linear-gradient(#ffe27a,#ffb300 60%,#d98200);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #7a2a00)}
 .subt{display:inline-block;margin-top:6px;padding:4px 14px;border-radius:20px;background:#000a;border:1px solid #ffffff33;font-size:12.5px;font-weight:800;font-style:italic}
-.topo.peq .nome-jogo{font-size:26px}.topo.peq .logo-img{max-height:52px}
+.topo.peq .nome-jogo{font-size:26px}.topo.peq .logo-img{max-height:64px}
 .voltar{position:absolute;left:10px;top:64px;font-size:26px;background:none;padding:4px}
 
 /* ---------- faixas / cards ---------- */
@@ -302,7 +302,7 @@ function topo(peq, voltar){
     '<button class="ico menu" onclick="gaveta(true)">☰</button>' +
     '<button class="ico sino" onclick="ir(\'bilhetes\')">🔔' + (PEND ? '<span class="bolinha">' + PEND + '</span>' : '') + '</button>' +
     (voltar ? '<button class="voltar" onclick="history.back()">⬅</button>' : '') +
-    logo + '<div class="nome-jogo">' + a + (b ? ' <span class="b">' + b + '</span>' : '') + '</div>' +
+    (logo ? logo : '<div class="nome-jogo">' + a + (b ? ' <span class="b">' + b + '</span>' : '') + '</div>') +
     (CFG.subtitulo ? '<div class="subt">' + esc(CFG.subtitulo) + '</div>' : '') + '</div>';
 }
 function nav(at){
