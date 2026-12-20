@@ -8,6 +8,8 @@ const cors = require('cors');
 const { Server } = require('socket.io');
 const { pool, q, initDb } = require('./db');
 const { gateways, gatewayConfigurado } = require('./pagamentos');
+const { gerarCopiaCola } = require('./pixestatico');
+const QRCode = require('qrcode');
 
 const PORT = process.env.PORT || 3000;
 const DOMINIO = process.env.RAILWAY_PUBLIC_DOMAIN || process.env.DOMINIO || '';
@@ -469,6 +471,17 @@ app.get('/api/compras/:id', ...jogador(async (req, res) => {
   const c2 = (await q(`SELECT * FROM compras WHERE id=$1`, [c.id])).rows[0];
   const cartelas = (await q(`SELECT * FROM cartelas WHERE compra_id=$1 ORDER BY id`, [c.id])).rows;
   ok(res, { compra: compraFmt(c2, cartelas) });
+}));
+
+// Pix do modo manual: QR Code + copia e cola gerados a partir da chave do ADM, já com o valor
+app.get('/api/compras/:id/pix-manual', ...jogador(async (req, res) => {
+  const c = (await q(`SELECT * FROM compras WHERE id=$1 AND jogador_id=$2`, [parseInt(req.params.id) || 0, req.jogador.id])).rows[0];
+  if (!c) return erro(res, 'Compra não encontrada', 404);
+  const cfg = req.cfg;
+  if (!cfg.chavePix) return ok(res, { copiaCola: null, qr: null });
+  const copiaCola = gerarCopiaCola({ chave: cfg.chavePix, nome: cfg.nomeRecebedor || cfg.nome, cidade: cfg.cidade, valor: c.valor, txid: 'CARTELA' + c.id });
+  const qr = copiaCola ? await QRCode.toDataURL(copiaCola, { margin: 1, width: 300 }) : null;
+  ok(res, { copiaCola, qr });
 }));
 
 app.post('/api/compras/:id/avisei', ...jogador(async (req, res) => {

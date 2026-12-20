@@ -512,13 +512,23 @@ function tPagamento(id){
       window._cc = c.copiaCola;
       pollPix = setInterval(function(){ api('GET', '/api/compras/' + c.id).then(function(x){ if (x.ok && x.compra.status === 'pago') pagou(x.compra); else if (x.ok && x.compra.status !== 'pendente') rota(); }); }, 8000);
     } else {
-      h += '<p class="muted" style="margin-bottom:8px">Faça um Pix de <b style="color:#ffe600">' + brl(c.valor) + '</b> para a chave abaixo e depois toque em "Já paguei".</p>' +
-        '<div style="font-weight:800;font-size:13px">🔑 Chave Pix' + (CFG.nomeRecebedor ? ' — ' + esc(CFG.nomeRecebedor) : '') + '</div>' +
+      h += '<p class="muted" style="margin-bottom:8px">Pague <b style="color:#ffe600">' + brl(c.valor) + '</b> escaneando o QR Code ou copiando o código Pix. Depois toque em "Já paguei".</p>' +
+        '<div class="pixbox" id="pixManual"><div class="qr" id="pixQr">⏳</div>' +
+        '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px">🔑 Pix Copia e Cola</div><div class="copia"><div id="pixCc">Gerando...</div><button onclick="if(window._cc)copiar(window._cc,\'📋 Código Pix copiado!\')">📋</button></div></div></div>' +
+        '<div style="font-weight:800;font-size:13px;margin-top:8px">🔑 Ou copie a chave Pix' + (CFG.nomeRecebedor ? ' — ' + esc(CFG.nomeRecebedor) : '') + '</div>' +
         '<div class="copia"><div style="font-size:15px">' + esc(CFG.chavePix || 'Chave não configurada') + '</div><button onclick="copiar(CFG.chavePix,\'📋 Chave Pix copiada!\')">📋</button></div>' +
         (c.avisouPago ? '<div class="aguard" style="margin-top:8px">⏳ Aguardando o organizador confirmar seu pagamento...</div><div class="muted">Assim que for confirmado, sua cartela aparece em Meus Bilhetes.</div>'
           : '<div style="text-align:center;margin-top:8px" class="timer" id="tmr"></div>') + '</div>' +
         (c.avisouPago ? '' : '<button class="btn" onclick="aviseiPagamento(' + c.id + ')">✅ Já Paguei, Confirmar Compra ›</button>');
       pollPix = setInterval(function(){ api('GET', '/api/compras/' + c.id).then(function(x){ if (x.ok && x.compra.status === 'pago') pagou(x.compra); }); }, 10000);
+      window._cc = '';
+      api('GET', '/api/compras/' + c.id + '/pix-manual').then(function(x){
+        if (!$('pixManual')) return;
+        if (!x.ok || !x.copiaCola) { $('pixManual').style.display = 'none'; return; }
+        window._cc = x.copiaCola;
+        $('pixCc').textContent = x.copiaCola;
+        $('pixQr').innerHTML = x.qr ? '<img src="' + x.qr + '">' : '📱';
+      });
     }
     h += '<button class="btn cz peq" onclick="cancelarCompra(' + c.id + ')">Cancelar e liberar os números</button>';
     $('app').innerHTML = h;
