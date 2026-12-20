@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060b2e">
+<link rel="manifest" href="%%MANIFEST%%">
+<link rel="icon" href="/icones/icon-192.png">
+<link rel="apple-touch-icon" href="/icones/apple-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Cartela da Sorte</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -342,7 +348,26 @@ function tInicio(){
       tile('conta', 't-az', '👤', 'Minha<br>Conta') +
     '</div>' +
     (s ? '<div class="card prox"><span class="lin" style="font-weight:900;font-size:16px">📅 Próximo Sorteio</span><span class="d">' + dt(s.dataHora) + '</span></div>' : '<div class="card vazio" style="padding:14px">Nenhum sorteio aberto no momento. Volte em breve! 🍀</div>') +
+    htmlInstalar() +
     '<a href="#comprar" style="text-decoration:none;color:#fff"><div class="promo"><div class="tag">COMPRE SUA <b>CARTELA</b><br>E CONCORRA<br>A <b>PRÊMIOS!</b></div><div class="emo">🍀🎁</div></div></a>';
+}
+// ===== instalar como app (sem barra do navegador) =====
+var PEDIDO_INSTALAR = null;
+var JA_INSTALADO = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); PEDIDO_INSTALAR = e; if ((location.hash || '#inicio').indexOf('inicio') >= 0) tInicio(); });
+window.addEventListener('appinstalled', function(){ JA_INSTALADO = true; PEDIDO_INSTALAR = null; toast('✅ App instalado! Abra pelo ícone na tela do celular.'); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function(){});
+function htmlInstalar(){
+  if (JA_INSTALADO) return '';
+  if (PEDIDO_INSTALAR) return '<button class="btn az" onclick="instalarApp()">📲 Instalar o app no celular</button>';
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return '<div class="card" style="text-align:center;padding:10px"><b>📲 Use como aplicativo</b><div class="muted" style="margin-top:4px">' +
+    (ios ? 'Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.' : 'Toque no menu <b>⋮</b> (ou ☰) do navegador e escolha <b>Adicionar à tela inicial</b> / <b>Instalar app</b>.') + '</div></div>';
+}
+function instalarApp(){
+  if (!PEDIDO_INSTALAR) return;
+  PEDIDO_INSTALAR.prompt();
+  PEDIDO_INSTALAR.userChoice.then(function(){ PEDIDO_INSTALAR = null; tInicio(); });
 }
 function tile(r, c, e, t){ return '<a href="#' + r + '" class="tile ' + c + '" style="color:#fff;text-decoration:none"><span class="e">' + e + '</span>' + t + '</a>'; }
 
@@ -512,23 +537,13 @@ function tPagamento(id){
       window._cc = c.copiaCola;
       pollPix = setInterval(function(){ api('GET', '/api/compras/' + c.id).then(function(x){ if (x.ok && x.compra.status === 'pago') pagou(x.compra); else if (x.ok && x.compra.status !== 'pendente') rota(); }); }, 8000);
     } else {
-      h += '<p class="muted" style="margin-bottom:8px">Pague <b style="color:#ffe600">' + brl(c.valor) + '</b> escaneando o QR Code ou copiando o código Pix. Depois toque em "Já paguei".</p>' +
-        '<div class="pixbox" id="pixManual"><div class="qr" id="pixQr">⏳</div>' +
-        '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px">🔑 Pix Copia e Cola</div><div class="copia"><div id="pixCc">Gerando...</div><button onclick="if(window._cc)copiar(window._cc,\'📋 Código Pix copiado!\')">📋</button></div></div></div>' +
-        '<div style="font-weight:800;font-size:13px;margin-top:8px">🔑 Ou copie a chave Pix' + (CFG.nomeRecebedor ? ' — ' + esc(CFG.nomeRecebedor) : '') + '</div>' +
+      h += '<p class="muted" style="margin-bottom:8px">Faça um Pix de <b style="color:#ffe600">' + brl(c.valor) + '</b> para a chave abaixo e depois toque em "Já paguei".</p>' +
+        '<div style="font-weight:800;font-size:13px">🔑 Chave Pix' + (CFG.nomeRecebedor ? ' — ' + esc(CFG.nomeRecebedor) : '') + '</div>' +
         '<div class="copia"><div style="font-size:15px">' + esc(CFG.chavePix || 'Chave não configurada') + '</div><button onclick="copiar(CFG.chavePix,\'📋 Chave Pix copiada!\')">📋</button></div>' +
         (c.avisouPago ? '<div class="aguard" style="margin-top:8px">⏳ Aguardando o organizador confirmar seu pagamento...</div><div class="muted">Assim que for confirmado, sua cartela aparece em Meus Bilhetes.</div>'
           : '<div style="text-align:center;margin-top:8px" class="timer" id="tmr"></div>') + '</div>' +
         (c.avisouPago ? '' : '<button class="btn" onclick="aviseiPagamento(' + c.id + ')">✅ Já Paguei, Confirmar Compra ›</button>');
       pollPix = setInterval(function(){ api('GET', '/api/compras/' + c.id).then(function(x){ if (x.ok && x.compra.status === 'pago') pagou(x.compra); }); }, 10000);
-      window._cc = '';
-      api('GET', '/api/compras/' + c.id + '/pix-manual').then(function(x){
-        if (!$('pixManual')) return;
-        if (!x.ok || !x.copiaCola) { $('pixManual').style.display = 'none'; return; }
-        window._cc = x.copiaCola;
-        $('pixCc').textContent = x.copiaCola;
-        $('pixQr').innerHTML = x.qr ? '<img src="' + x.qr + '">' : '📱';
-      });
     }
     h += '<button class="btn cz peq" onclick="cancelarCompra(' + c.id + ')">Cancelar e liberar os números</button>';
     $('app').innerHTML = h;

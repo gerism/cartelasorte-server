@@ -8,8 +8,6 @@ const cors = require('cors');
 const { Server } = require('socket.io');
 const { pool, q, initDb } = require('./db');
 const { gateways, gatewayConfigurado } = require('./pagamentos');
-const { gerarCopiaCola } = require('./pixestatico');
-const QRCode = require('qrcode');
 
 const PORT = process.env.PORT || 3000;
 const DOMINIO = process.env.RAILWAY_PUBLIC_DOMAIN || process.env.DOMINIO || '';
@@ -33,7 +31,7 @@ async function salvarDono() {
   await q(`INSERT INTO sistema(chave, valor) VALUES('dono',$1) ON CONFLICT (chave) DO UPDATE SET valor=$1`, [DONO]);
 }
 
-const RESERVADOS = ['api', 'midia', 'socket.io', 'webhook', 'webhook-assinatura', 'admin', 'health', 'favicon.ico', 'robots.txt', 'index.html'];
+const RESERVADOS = ['api', 'midia', 'socket.io', 'webhook', 'webhook-assinatura', 'admin', 'health', 'favicon.ico', 'robots.txt', 'index.html', 'sw.js', 'manifest', 'icones'];
 
 const app = express();
 const server = http.createServer(app);
@@ -471,17 +469,6 @@ app.get('/api/compras/:id', ...jogador(async (req, res) => {
   const c2 = (await q(`SELECT * FROM compras WHERE id=$1`, [c.id])).rows[0];
   const cartelas = (await q(`SELECT * FROM cartelas WHERE compra_id=$1 ORDER BY id`, [c.id])).rows;
   ok(res, { compra: compraFmt(c2, cartelas) });
-}));
-
-// Pix do modo manual: QR Code + copia e cola gerados a partir da chave do ADM, já com o valor
-app.get('/api/compras/:id/pix-manual', ...jogador(async (req, res) => {
-  const c = (await q(`SELECT * FROM compras WHERE id=$1 AND jogador_id=$2`, [parseInt(req.params.id) || 0, req.jogador.id])).rows[0];
-  if (!c) return erro(res, 'Compra não encontrada', 404);
-  const cfg = req.cfg;
-  if (!cfg.chavePix) return ok(res, { copiaCola: null, qr: null });
-  const copiaCola = gerarCopiaCola({ chave: cfg.chavePix, nome: cfg.nomeRecebedor || cfg.nome, cidade: cfg.cidade, valor: c.valor, txid: 'CARTELA' + c.id });
-  const qr = copiaCola ? await QRCode.toDataURL(copiaCola, { margin: 1, width: 300 }) : null;
-  ok(res, { copiaCola, qr });
 }));
 
 app.post('/api/compras/:id/avisei', ...jogador(async (req, res) => {
@@ -1042,9 +1029,29 @@ io.on('connection', (socket) => {
 app.get('/', (_, res) => res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Cartela da Sorte</title>
 <body style="background:#060b2e;color:#fff;font-family:sans-serif;text-align:center;padding:60px 20px"><h1>🍀 Cartela da Sorte</h1><p>Use o link do jogo que você recebeu.</p></body>`));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
+// app instalável (PWA): cada jogo tem seu próprio manifesto, com o nome e o link do ADM
+app.get('/sw.js', (_, res) => res.set('Service-Worker-Allowed', '/').set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'public', 'sw.js')));
+app.get('/manifest/:usuario.webmanifest', wrap(async (req, res) => {
+  const c = (await q(`SELECT * FROM contas WHERE usuario=$1`, [String(req.params.usuario).toLowerCase()])).rows[0];
+  if (!c) return res.sendStatus(404);
+  const cfg = cfgDe(c);
+  res.type('application/manifest+json').json({
+    name: cfg.nome, short_name: String(cfg.nome).slice(0, 24), description: cfg.subtitulo,
+    start_url: '/' + c.usuario, scope: '/' + c.usuario, id: '/' + c.usuario,
+    display: 'standalone', orientation: 'portrait', background_color: '#060b2e', theme_color: '#060b2e',
+    icons: [
+      { src: '/icones/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icones/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icones/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  });
+}));
+let HTML_JOGADOR = null;
 app.get('/:usuario', (req, res, next) => {
   if (RESERVADOS.includes(req.params.usuario)) return next();
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  if (!HTML_JOGADOR) HTML_JOGADOR = require('fs').readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  const u = String(req.params.usuario).toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  res.type('html').send(HTML_JOGADOR.replace('%%MANIFEST%%', '/manifest/' + u + '.webmanifest'));
 });
 
 // ======================= INICIAR =======================
