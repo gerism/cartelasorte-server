@@ -7,12 +7,9 @@ VARIÁVEIS NO RAILWAY
 --------------------
 DATABASE_URL          = ${{Postgres.DATABASE_URL}}
 ADMIN_SENHA           = sua senha do painel de dono
-TRIAL_DIAS            = 7        (dias de teste grátis)
-VALOR_ASSINATURA      = 49.90    (mensalidade)
-DIAS_ASSINATURA       = 30
-MP_TOKEN_ASSINATURA   = seu Access Token do Mercado Pago (Pix automático da mensalidade)
-PIX_ASSINATURA_CHAVE  = sua chave Pix (para quem pagar direto)
-WHATSAPP_SUPORTE      = seu WhatsApp com DDD (ex: 37999999999)
+
+Só essas duas. Mensalidade, dias de teste, sua chave Pix, WhatsApp e
+token do Mercado Pago você muda no painel do dono (abaixo).
 
 PAINEL DO DONO
 --------------

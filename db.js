@@ -24,6 +24,9 @@ async function initDb() {
       visto_em TIMESTAMPTZ DEFAULT now()
     );
 
+    -- valores do dono do sistema (mensalidade, dias de teste...)
+    CREATE TABLE IF NOT EXISTS sistema (chave TEXT PRIMARY KEY, valor JSONB);
+
     CREATE TABLE IF NOT EXISTS pagamentos_licenca (
       id TEXT PRIMARY KEY,
       conta_id INT NOT NULL REFERENCES contas(id) ON DELETE CASCADE,

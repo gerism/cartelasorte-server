@@ -13,12 +13,23 @@ const PORT = process.env.PORT || 3000;
 const DOMINIO = process.env.RAILWAY_PUBLIC_DOMAIN || process.env.DOMINIO || '';
 // licença (dono do sistema)
 const ADMIN_SENHA = process.env.ADMIN_SENHA || '';
-const TRIAL_DIAS = parseFloat(process.env.TRIAL_DIAS || '7');
-const VALOR_ASSINATURA = parseFloat(process.env.VALOR_ASSINATURA || '49.90');
-const DIAS_ASSINATURA = parseFloat(process.env.DIAS_ASSINATURA || '30');
-const MP_TOKEN_ASSINATURA = process.env.MP_TOKEN_ASSINATURA || '';
-const PIX_ASSINATURA_CHAVE = process.env.PIX_ASSINATURA_CHAVE || '';
-const WHATSAPP_SUPORTE = process.env.WHATSAPP_SUPORTE || '';
+// valores da licença: mudam pelo painel /admin (as variáveis do Railway são só o valor inicial)
+const DONO_PADRAO = {
+  trialDias: parseFloat(process.env.TRIAL_DIAS || '7'),
+  valorAssinatura: parseFloat(process.env.VALOR_ASSINATURA || '49.90'),
+  diasAssinatura: parseFloat(process.env.DIAS_ASSINATURA || '30'),
+  mpToken: process.env.MP_TOKEN_ASSINATURA || '',
+  chavePix: process.env.PIX_ASSINATURA_CHAVE || '',
+  whatsapp: process.env.WHATSAPP_SUPORTE || '',
+};
+let DONO = { ...DONO_PADRAO };
+async function carregarDono() {
+  const r = await q(`SELECT valor FROM sistema WHERE chave='dono'`);
+  DONO = { ...DONO_PADRAO, ...(r.rows[0]?.valor || {}) };
+}
+async function salvarDono() {
+  await q(`INSERT INTO sistema(chave, valor) VALUES('dono',$1) ON CONFLICT (chave) DO UPDATE SET valor=$1`, [DONO]);
+}
 
 const RESERVADOS = ['api', 'midia', 'socket.io', 'webhook', 'webhook-assinatura', 'admin', 'health', 'favicon.ico', 'robots.txt', 'index.html'];
 
@@ -110,7 +121,7 @@ async function contaPorId(id) { return (await q(`SELECT * FROM contas WHERE id=$
 // ======================= LICENÇA =======================
 function statusLicenca(conta) {
   const agora = Date.now();
-  const trialFim = new Date(conta.criado_em).getTime() + TRIAL_DIAS * 86400000;
+  const trialFim = new Date(conta.criado_em).getTime() + DONO.trialDias * 86400000;
   const emTrial = agora < trialFim;
   const pagoAte = conta.pago_ate ? new Date(conta.pago_ate).getTime() : null;
   const assinaturaAtiva = !!(pagoAte && agora < pagoAte);
@@ -118,8 +129,8 @@ function statusLicenca(conta) {
     liberado: !conta.bloqueado && (emTrial || assinaturaAtiva), bloqueadoPeloSuporte: !!conta.bloqueado,
     emTrial, minutosTrialRestantes: emTrial ? Math.ceil((trialFim - agora) / 60000) : 0,
     assinaturaAtiva, pagoAte, minutosAssinaturaRestantes: assinaturaAtiva ? Math.ceil((pagoAte - agora) / 60000) : 0,
-    valorAssinatura: VALOR_ASSINATURA, chavePixAssinatura: PIX_ASSINATURA_CHAVE, whatsapp: WHATSAPP_SUPORTE,
-    pixAutomatico: !!MP_TOKEN_ASSINATURA,
+    valorAssinatura: DONO.valorAssinatura, chavePixAssinatura: DONO.chavePix, whatsapp: DONO.whatsapp,
+    pixAutomatico: !!DONO.mpToken,
   };
 }
 async function liberarConta(contaId, dias) {
@@ -131,14 +142,14 @@ async function liberarConta(contaId, dias) {
   return ate;
 }
 async function conferirPagamentoLicenca(id) {
-  if (!MP_TOKEN_ASSINATURA) return;
+  if (!DONO.mpToken) return;
   const p = (await q(`SELECT * FROM pagamentos_licenca WHERE id=$1`, [String(id)])).rows[0];
   if (!p || p.status !== 'pendente') return;
-  const r = await fetch(`https://api.mercadopago.com/v1/payments/${id}`, { headers: { Authorization: `Bearer ${MP_TOKEN_ASSINATURA}` } });
+  const r = await fetch(`https://api.mercadopago.com/v1/payments/${id}`, { headers: { Authorization: `Bearer ${DONO.mpToken}` } });
   const d = await r.json();
   if (d.status === 'approved') {
     const u = await q(`UPDATE pagamentos_licenca SET status='pago' WHERE id=$1 AND status='pendente' RETURNING conta_id`, [String(id)]);
-    if (u.rows[0]) { const ate = await liberarConta(u.rows[0].conta_id, DIAS_ASSINATURA); console.log('[LICENÇA] conta', u.rows[0].conta_id, 'paga até', ate.toISOString()); }
+    if (u.rows[0]) { const ate = await liberarConta(u.rows[0].conta_id, DONO.diasAssinatura); console.log('[LICENÇA] conta', u.rows[0].conta_id, 'paga até', ate.toISOString()); }
   } else if (['cancelled', 'rejected', 'expired'].includes(d.status)) {
     await q(`UPDATE pagamentos_licenca SET status=$2 WHERE id=$1`, [String(id), d.status]);
   }
@@ -586,14 +597,14 @@ app.post('/api/adm/senha', adm, wrap(async (req, res) => {
 app.get('/api/adm/licenca', adm, (req, res) => ok(res, statusLicenca(req.conta)));
 
 app.post('/api/adm/licenca/pagar', adm, wrap(async (req, res) => {
-  if (!MP_TOKEN_ASSINATURA) return erro(res, 'Pix automático não configurado. Pague na chave Pix e mande o comprovante.');
+  if (!DONO.mpToken) return erro(res, 'Pix automático não configurado. Pague na chave Pix e mande o comprovante.');
   const cpf = so(req.body?.cpf);
   if (cpf.length !== 11) return erro(res, 'CPF inválido. Digite os 11 dígitos.');
   const r = await fetch('https://api.mercadopago.com/v1/payments', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${MP_TOKEN_ASSINATURA}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': `lic-${req.conta.id}-${Date.now()}` },
+    headers: { Authorization: `Bearer ${DONO.mpToken}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': `lic-${req.conta.id}-${Date.now()}` },
     body: JSON.stringify({
-      transaction_amount: VALOR_ASSINATURA, description: 'Cartela da Sorte - Mensalidade', payment_method_id: 'pix',
+      transaction_amount: DONO.valorAssinatura, description: 'Cartela da Sorte - Mensalidade', payment_method_id: 'pix',
       payer: { email: 'adm-' + req.conta.usuario + '@cartelasorte.app', first_name: req.conta.usuario, last_name: 'ADM', identification: { type: 'CPF', number: cpf } },
       notification_url: DOMINIO ? `https://${DOMINIO}/webhook-assinatura` : undefined,
       metadata: { conta_id: req.conta.id },
@@ -601,9 +612,9 @@ app.post('/api/adm/licenca/pagar', adm, wrap(async (req, res) => {
   });
   const d = await r.json();
   if (!d.id) return erro(res, d.message || 'Erro ao gerar Pix');
-  await q(`INSERT INTO pagamentos_licenca(id, conta_id, valor) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, [String(d.id), req.conta.id, VALOR_ASSINATURA]);
+  await q(`INSERT INTO pagamentos_licenca(id, conta_id, valor) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, [String(d.id), req.conta.id, DONO.valorAssinatura]);
   const t = d.point_of_interaction?.transaction_data || {};
-  ok(res, { qrCode: t.qr_code, qrCodeBase64: t.qr_code_base64, valor: VALOR_ASSINATURA });
+  ok(res, { qrCode: t.qr_code, qrCodeBase64: t.qr_code_base64, valor: DONO.valorAssinatura });
 }));
 
 // ======================= ROTAS DO ADM (dados do jogo) =======================
@@ -932,10 +943,18 @@ app.get('/admin', dono, wrap(async (req, res) => {
   const sit = (c) => { const s = statusLicenca(c); return c.bloqueado ? '⛔ bloqueado' : s.assinaturaAtiva ? '✅ pago até ' + f(c.pago_ate) : s.emTrial ? '⏳ teste (' + Math.ceil(s.minutosTrialRestantes / 1440) + 'd)' : '🔒 vencido'; };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
   res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Contas</title>
-  <style>body{font-family:sans-serif;background:#0b1650;color:#fff;padding:10px;max-width:1000px;margin:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #345;padding:6px;vertical-align:top}
+  <style>label{font-size:13px;font-weight:bold}label input{display:block;width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:1px solid #456;margin-top:3px;font-size:15px}body{font-family:sans-serif;background:#0b1650;color:#fff;padding:10px;max-width:1000px;margin:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #345;padding:6px;vertical-align:top}
   button{padding:6px 9px;border:0;border-radius:6px;background:#1f5bff;color:#fff;font-weight:bold;margin:2px}.v{background:#c3101f}.c{background:#555}a{color:#ffc928}</style>
+  <h2>⚙️ Valores da licença</h2>
+  <div style="background:#13226e;padding:12px;border-radius:10px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 14px">
+  <label>Mensalidade (R$)<input id="d_valor" value="${String(Number(DONO.valorAssinatura).toFixed(2)).replace('.', ',')}"></label>
+  <label>Dias de teste grátis<input id="d_trial" type="number" value="${DONO.trialDias}"></label>
+  <label>Dias que cada pagamento libera<input id="d_dias" type="number" value="${DONO.diasAssinatura}"></label>
+  <label>Sua chave Pix<input id="d_pix" value="${esc(DONO.chavePix)}"></label>
+  <label>Seu WhatsApp (com DDD)<input id="d_wpp" value="${esc(DONO.whatsapp)}"></label>
+  <label>Token Mercado Pago (Pix automático)<input id="d_mp" value="${esc(DONO.mpToken)}" placeholder="APP_USR-..."></label>
+  <div style="grid-column:1/-1"><button onclick="salvarDono()">💾 Salvar valores</button> <span style="font-size:12px;opacity:.8">Vale na hora para todas as contas.</span></div></div>
   <h2>Contas de ADM (${r.rows.length})</h2>
-  <p style="opacity:.8;font-size:13px">Teste: ${TRIAL_DIAS} dias • Mensalidade: R$ ${VALOR_ASSINATURA.toFixed(2)} • Pix automático: ${MP_TOKEN_ASSINATURA ? 'sim' : 'não'}</p>
   <table><tr><th>Usuário / jogo</th><th>Situação</th><th>Uso</th><th>Criado / visto</th><th></th></tr>
   ${r.rows.map((c) => `<tr><td><b>${esc(c.usuario)}</b><br>${esc(c.config?.nome || '')}<br><a href="/${esc(c.usuario)}" target="_blank">abrir jogo</a></td>
   <td>${sit(c)}</td><td>${c.n_sorteios} sorteio(s)<br>${c.n_jogadores} jogador(es)<br>R$ ${Number(c.vendido).toFixed(2)} vendidos</td>
@@ -944,7 +963,21 @@ app.get('/admin', dono, wrap(async (req, res) => {
   <button class="v" onclick="p('${c.bloqueado ? 'desbloquear' : 'bloquear'}',${c.id})">${c.bloqueado ? 'Desbloquear' : 'Bloquear'}</button></td></tr>`).join('')}</table>
   <script>var S=${JSON.stringify(String(req.query.senha || ''))};
   function p(a,id,b){fetch('/admin/contas/'+id+'/'+a,{method:'POST',headers:{'Content-Type':'application/json','x-senha':S},body:JSON.stringify(b||{})}).then(r=>r.json()).then(d=>d.ok?location.reload():alert(d.erro))}
+  function salvarDono(){fetch('/admin/config',{method:'POST',headers:{'Content-Type':'application/json','x-senha':S},body:JSON.stringify({valorAssinatura:d_valor.value.replace(/\./g,'').replace(',','.'),trialDias:d_trial.value,diasAssinatura:d_dias.value,chavePix:d_pix.value,whatsapp:d_wpp.value,mpToken:d_mp.value})}).then(r=>r.json()).then(d=>{if(d.ok){alert('Valores salvos!');location.reload()}else alert(d.erro)})}
   function ns(id){var s=prompt('Nova senha para essa conta (mínimo 6):');if(s)p('senha',id,{senha:s})}</script>`);
+}));
+app.post('/admin/config', dono, wrap(async (req, res) => {
+  const b = req.body || {};
+  const v = parseFloat(String(b.valorAssinatura).replace(',', '.'));
+  const t = parseFloat(b.trialDias), d = parseFloat(b.diasAssinatura);
+  if (!(v > 0)) return res.json({ ok: false, erro: 'Mensalidade inválida' });
+  if (!(t >= 0)) return res.json({ ok: false, erro: 'Dias de teste inválido' });
+  if (!(d > 0)) return res.json({ ok: false, erro: 'Dias da assinatura inválido' });
+  DONO = { ...DONO, valorAssinatura: v, trialDias: t, diasAssinatura: d,
+    chavePix: String(b.chavePix || '').trim(), whatsapp: String(b.whatsapp || '').replace(/\D/g, ''), mpToken: String(b.mpToken || '').trim() };
+  await salvarDono();
+  io.emit('licenca_mudou');
+  res.json({ ok: true });
 }));
 app.post('/admin/contas/:id/:acao', dono, wrap(async (req, res) => {
   const id = parseInt(req.params.id) || 0;
@@ -1004,6 +1037,7 @@ app.get('/:usuario', (req, res, next) => {
 // ======================= INICIAR =======================
 (async () => {
   await initDb();
+  await carregarDono();
   if (!ADMIN_SENHA) console.log('⚠️  ADMIN_SENHA não definida: o painel /admin fica desligado.');
   setInterval(ciclo, 20000);
   server.listen(PORT, () => console.log(`Cartela da Sorte rodando na porta ${PORT}`));
