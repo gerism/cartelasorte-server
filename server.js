@@ -1010,8 +1010,24 @@ app.post('/api/adm/sorteios/:id/numero', adm, wrap(async (req, res) => {
   const s0 = await sorteioDaConta(req.params.id, req.conta.id);
   if (!s0) return erro(res, 'Sorteio não encontrado', 404);
   const id = s0.id, cfg = req.cfg;
-  const numero = num4(req.body?.numero);
-  if (!numero || so(req.body?.numero).length !== 4) return erro(res, 'Digite os 4 dígitos do número');
+  let numero;
+  if (req.body?.auto) {
+    // sorteio automático: número aleatório de 0000 a 9999 que ainda não saiu neste sorteio
+    const saiu = new Set((await q(`SELECT numero FROM sorteados WHERE sorteio_id=$1`, [id])).rows.map((r) => r.numero));
+    if (saiu.size >= 10000) return erro(res, 'Todos os números já saíram');
+    if (req.body.auto === 'vendidos') {
+      // só entre os números de cartelas pagas que ainda não ganharam (sempre sai ganhador)
+      const cand = (await q(`SELECT cn.numero FROM cartela_numeros cn JOIN cartelas c ON c.id=cn.cartela_id JOIN compras co ON co.id=c.compra_id
+        WHERE cn.sorteio_id=$1 AND co.status='pago' AND ($2 OR NOT EXISTS (SELECT 1 FROM premios p WHERE p.ganhador_cartela_id=c.id))`, [id, !!cfg.permitirMultiplosPremios])).rows.map((r) => r.numero).filter((n) => !saiu.has(n));
+      if (!cand.length) return erro(res, 'Não há mais cartelas pagas sem prêmio pra sortear');
+      numero = cand[require('crypto').randomInt(0, cand.length)];
+    } else {
+      do { numero = String(require('crypto').randomInt(0, 10000)).padStart(4, '0'); } while (saiu.has(numero));
+    }
+  } else {
+    numero = num4(req.body?.numero);
+    if (!numero || so(req.body?.numero).length !== 4) return erro(res, 'Digite os 4 dígitos do número');
+  }
   const client = await pool.connect();
   let resultado;
   try {
