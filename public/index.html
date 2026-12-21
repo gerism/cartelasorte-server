@@ -281,6 +281,24 @@ function ytEmbed(l){
   var m = l.match(/(?:youtu\.be\/|v=|\/live\/|\/embed\/|\/shorts\/)([\w-]{11})/);
   return m ? 'https://www.youtube.com/embed/' + m[1] + '?autoplay=1&mute=1&playsinline=1' : '';
 }
+function avatarHtml(nome, foto, estilo){
+  return foto ? '<img class="avatar" src="' + esc(foto) + '" style="object-fit:cover;' + (estilo || '') + '">' : '<div class="avatar" style="' + (estilo || '') + '">' + iniciais(nome) + '</div>';
+}
+function videoDe(s){ return s.video || (s.status === 'finalizado' ? s.youtube : '') || ''; }
+function ytEmbedGravado(l){ var e = ytEmbed(l); return e ? e.replace('autoplay=1&mute=1&', '') : ''; }
+var VIDEOS = {};
+function botaoVideo(s){
+  var v = videoDe(s); if (!v) return '';
+  var e = ytEmbedGravado(v);
+  if (!e) return '<a class="btn vm peq" href="' + esc(v) + '" target="_blank" style="text-decoration:none">▶️ Assistir o sorteio</a>';
+  VIDEOS[s.id] = e;
+  return '<div id="vid' + s.id + '"><button class="btn vm peq" onclick="abrirVideo(' + s.id + ')">▶️ Assistir o sorteio</button></div>';
+}
+function abrirVideo(id){
+  var box = document.getElementById('vid' + id); if (!box) return;
+  box.innerHTML = '<div class="yt"><iframe allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>';
+  box.querySelector('iframe').src = VIDEOS[id];
+}
 function emojiPremio(d){
   d = String(d || '').toLowerCase();
   if (/tv|televis/.test(d)) return '📺'; if (/celular|smartphone|iphone/.test(d)) return '📱'; if (/fone/.test(d)) return '🎧';
@@ -661,10 +679,11 @@ function blocoResultado(s){
     (s.status === 'ao_vivo' ? '<div class="pill p-ok" style="margin-bottom:8px">🔴 Em andamento</div>' : '') +
     '<div class="titulo-font" style="text-align:center;font-size:20px;font-weight:800;font-style:italic;margin-bottom:6px">Números Sorteados</div>' +
     '<div class="bolas" style="margin-bottom:10px">' + (s.sorteados.length ? s.sorteados.map(function(x){ return '<span class="bola pq ' + (x.resultado === 'ganhou' ? 'g' : 'nv') + '" title="' + (x.resultado === 'ganhou' ? 'Premiado' : 'Não vendido') + '">' + x.numero + '</span>'; }).join('') : '<span class="muted">Nenhum número ainda</span>') + '</div>' +
+    botaoVideo(s) +
     (s.sorteados.some(function(x){ return x.resultado !== 'ganhou'; }) ? '<p class="muted" style="text-align:center;margin-bottom:8px">Números riscados: não vendidos (sorteado de novo)</p>' : '') +
     s.premios.map(function(p){
       return '<div class="card neon-o" style="margin-bottom:8px"><div class="gan" style="padding:0"><div class="medal m' + Math.min(p.ordem, 4) + '">' + p.ordem + 'º</div>' +
-        (p.ganhador ? '<div class="avatar">' + iniciais(p.ganhador.nome) + '</div><div class="nm"><div class="n">' + esc(p.ganhador.nome) + '</div><div class="muted">📍 ' + esc(p.ganhador.cidade || '') + '</div><div class="muted">Cartela ' + p.ganhador.cartela + ' • nº <b style="color:#fff">' + p.numeroSorteado + '</b></div></div>'
+        (p.ganhador ? avatarHtml(p.ganhador.nome, p.ganhador.foto) + '<div class="nm"><div class="n">' + esc(p.ganhador.nome) + '</div><div class="muted">📍 ' + esc(p.ganhador.cidade || '') + '</div><div class="muted">Cartela ' + p.ganhador.cartela + ' • nº <b style="color:#fff">' + p.numeroSorteado + '</b></div></div>'
           : '<div class="nm muted">Aguardando ganhador</div>') + '</div>' +
         '<div class="prem-res"><span><span class="muted" style="font-weight:800">Prêmio: </span><b style="color:var(--ouro)">' + esc(p.descricao) + '</b></span>' +
         '<span style="text-align:right;flex:none">' + (p.valor ? '<b style="color:#ffe600">' + brl(p.valor) + '</b><br>' : '') + (p.ganhador ? '<span class="muted" style="font-size:12px">' + (p.entregue ? '✅ Entregue' : '⏳ A entregar') + '</span>' : '') + '</span></div></div>';
@@ -709,7 +728,7 @@ function desenharAoVivo(girando){
   var s = SV; if (!s) return;
   var atual = s.premios.find(function(p){ return !p.ganhador; });
   var ult = s.sorteados[s.sorteados.length - 1];
-  var yt = ytEmbed(s.youtube);
+  var yt = s.status === 'finalizado' ? ytEmbedGravado(videoDe(s)) : ytEmbed(s.youtube);
   var cores = ['#ff3b4a', '#ffc928', '#2f6bff', '#16c45a', '#9b3dff', '#ff8a1f', '#00c2ff'];
   var bolinhas = '';
   for (var i = 0; i < 9; i++) bolinhas += '<span class="b" style="--c:' + cores[i % 7] + ';left:' + (20 + (i * 37) % 130) + 'px;top:' + (25 + (i * 53) % 130) + 'px;--x:' + ((i % 3) - 1) * 26 + 'px;--y:' + ((i % 2) ? 22 : -22) + 'px;animation-delay:-' + (i * .3) + 's">' + String((i * 1373 + 421) % 10000).padStart(4, '0') + '</span>';
@@ -779,7 +798,7 @@ function tGanhadores(){
     $('app').innerHTML = '<div class="faixa azul"><h1>🏆 Ganhadores</h1><p>Confira os últimos sorteios e os premiados!</p></div>' +
       '<div class="abas"><button class="aba on"><span class="e">🏆</span>Últimos<br>Ganhadores</button><button class="aba" onclick="abaRes=\'ant\';ir(\'resultados\')"><span class="e">📅</span>Todos os<br>Sorteios</button><button class="aba" onclick="ir(\'regulamento\')"><span class="e">📜</span>Regulamento</button></div>' +
       (G.length ? G.map(function(g){
-        return '<div class="card gan"><div class="medal m' + Math.min(g.ordem, 4) + '">' + g.ordem + 'º</div><div class="avatar">' + iniciais(g.nome) + '</div>' +
+        return '<div class="card gan"><div class="medal m' + Math.min(g.ordem, 4) + '">' + g.ordem + 'º</div>' + avatarHtml(g.nome, g.foto) +
           '<div class="nm"><div class="n">' + esc(g.nome) + '</div><div class="muted">📍 ' + esc(g.cidade || '') + '</div><span class="data-pill">📅 ' + dia(g.sorteio.dataHora) + '</span></div>' +
           '<div class="p"><span class="muted" style="font-weight:800">Prêmio:</span><b>' + esc(g.descricao) + '</b>' + (g.valor ? '<b>' + brl(g.valor) + '</b>' : '') + '<span class="muted" style="font-size:12px">nº ' + g.numero + (g.entregue ? ' • ✅ entregue' : '') + '</span></div>' +
           (g.imagem ? '<img class="img" src="' + esc(g.imagem) + '">' : '<span class="img">' + emojiPremio(g.descricao) + '</span>') + '</div>';
@@ -794,7 +813,9 @@ function tConta(){
   api('GET', '/api/eu').then(function(d){
     if (!d.ok) { sair(); return; }
     EU = d.jogador;
-    $('app').innerHTML = '<div class="faixa"><h1>👤 Minha Conta</h1></div><div class="card" style="text-align:center"><div class="avatar" style="width:80px;height:80px;font-size:34px;margin:0 auto 8px">' + iniciais(EU.nome) + '</div>' +
+    $('app').innerHTML = '<div class="faixa"><h1>👤 Minha Conta</h1></div><div class="card" style="text-align:center">' + avatarHtml(EU.nome, EU.foto, 'width:96px;height:96px;font-size:38px;margin:0 auto 8px') +
+      '<label class="btn cz peq" style="width:auto;display:inline-flex;margin:4px auto 8px;padding:8px 16px">📷 ' + (EU.foto ? 'Trocar foto' : 'Colocar foto') + '<input type="file" accept="image/*" style="display:none" onchange="enviarFoto(this)"></label>' +
+      (EU.foto ? ' <button class="btn cz peq" style="width:auto;display:inline-flex;padding:8px 14px" onclick="tirarFoto()">Remover</button>' : '') +
       '<div class="titulo-font" style="font-size:24px;font-weight:800">' + esc(EU.nome) + '</div><div class="muted">CPF ' + fmtCpf(EU.cpf) + '</div></div>' +
       '<div class="card"><div class="campo"><label>Telefone</label><input id="eTel" value="' + fmtTel(EU.telefone) + '" oninput="this.value=fmtTel(this.value)"></div>' +
       '<div class="campo"><label>E-mail</label><input id="eEmail" value="' + esc(EU.email) + '"></div>' +
@@ -804,6 +825,24 @@ function tConta(){
       '<button class="btn cz" onclick="ir(\'bilhetes\')">🎟️ Meus Bilhetes</button><button class="btn vm peq" onclick="sair()">Sair da conta</button>';
   });
 }
+function enviarFoto(input){
+  var f = input.files && input.files[0]; if (!f) return;
+  toast('⏳ Enviando foto...');
+  var rd = new FileReader();
+  rd.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var t = 400, w = img.width, h = img.height, lado = Math.min(w, h);
+      var c = document.createElement('canvas'); c.width = t; c.height = t;
+      c.getContext('2d').drawImage(img, (w - lado) / 2, (h - lado) / 2, lado, lado, 0, 0, t, t); // corta quadrado no centro
+      api('POST', '/api/eu/foto', { dataUrl: c.toDataURL('image/jpeg', .85) }).then(function(d){ toast(d.ok ? '✅ Foto atualizada' : '❌ ' + d.erro, !d.ok); if (d.ok) tConta(); });
+    };
+    img.onerror = function(){ toast('❌ Não consegui ler essa imagem', true); };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+function tirarFoto(){ if (!confirm('Remover sua foto?')) return; api('DELETE', '/api/eu/foto').then(function(d){ toast(d.ok ? 'Foto removida' : '❌ ' + d.erro, !d.ok); tConta(); }); }
 function salvarConta(){
   api('PUT', '/api/eu', { telefone: $('eTel').value, email: $('eEmail').value, cidade: $('eCid').value }).then(function(d){ toast(d.ok ? '✅ Dados salvos' : '❌ ' + d.erro, !d.ok); });
 }

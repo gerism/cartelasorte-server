@@ -134,6 +134,8 @@ async function initDb() {
     ALTER TABLE sorteios ADD COLUMN IF NOT EXISTS conta_id INT;
     ALTER TABLE compras ADD COLUMN IF NOT EXISTS conta_id INT;
     ALTER TABLE jogadores DROP CONSTRAINT IF EXISTS jogadores_cpf_key;
+    ALTER TABLE sorteios ADD COLUMN IF NOT EXISTS video_link TEXT DEFAULT '';
+    ALTER TABLE jogadores ADD COLUMN IF NOT EXISTS foto_id INT;
 
     CREATE UNIQUE INDEX IF NOT EXISTS uq_jogador_conta_cpf ON jogadores(conta_id, cpf);
     CREATE INDEX IF NOT EXISTS idx_sorteios_conta ON sorteios(conta_id);

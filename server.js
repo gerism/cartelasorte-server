@@ -49,6 +49,7 @@ const nCartela = (id) => String(id).padStart(7, '0');
 const ok = (res, d = {}) => res.json({ ok: true, ...d });
 const erro = (res, msg, code = 400, extra = {}) => res.status(code).json({ ok: false, erro: msg, ...extra });
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((e) => { console.log('[ERRO]', req.method, req.path, e.message); erro(res, e.message || 'Erro interno', 500); });
+const fotoUrl = (x) => (x ? `/midia/${x}` : null);
 const linkDe = (usuario) => (DOMINIO ? `https://${DOMINIO}/${usuario}` : `/${usuario}`);
 
 function cpfValido(c) {
@@ -197,7 +198,7 @@ async function sorteioCompleto(id, cfg, paraAdm = false) {
   if (!s) return null;
   const premios = (await q(`
     SELECT p.*, c.numeros AS cartela_numeros, j.nome AS ganhador_nome, j.cidade AS ganhador_cidade,
-           j.telefone AS ganhador_telefone, j.cpf AS ganhador_cpf, j.email AS ganhador_email
+           j.telefone AS ganhador_telefone, j.cpf AS ganhador_cpf, j.email AS ganhador_email, j.foto_id AS ganhador_foto
     FROM premios p
     LEFT JOIN cartelas c ON c.id = p.ganhador_cartela_id
     LEFT JOIN jogadores j ON j.id = c.jogador_id
@@ -206,7 +207,7 @@ async function sorteioCompleto(id, cfg, paraAdm = false) {
   const vend = (await q(`SELECT COUNT(*)::int AS n FROM cartelas c JOIN compras co ON co.id=c.compra_id WHERE c.sorteio_id=$1 AND co.status='pago'`, [id])).rows[0].n;
   return {
     id: s.id, titulo: s.titulo, dataHora: s.data_hora, valorCartela: Number(s.valor_cartela),
-    youtube: s.youtube_link, status: s.status, finalizadoEm: s.finalizado_em,
+    youtube: s.youtube_link, video: s.video_link || '', status: s.status, finalizadoEm: s.finalizado_em,
     cartelasVendidas: vend,
     premios: premios.map((p) => ({
       id: p.id, ordem: p.ordem, descricao: p.descricao, valor: p.valor != null ? Number(p.valor) : null,
@@ -214,7 +215,7 @@ async function sorteioCompleto(id, cfg, paraAdm = false) {
       numeroSorteado: p.numero_sorteado, entregue: p.entregue, ganhoEm: p.ganho_em,
       ganhador: p.ganhador_cartela_id ? {
         nome: paraAdm ? p.ganhador_nome : nomePublico(p.ganhador_nome, cfg), cidade: p.ganhador_cidade,
-        cartela: nCartela(p.ganhador_cartela_id), numeros: p.cartela_numeros,
+        cartela: nCartela(p.ganhador_cartela_id), numeros: p.cartela_numeros, foto: fotoUrl(p.ganhador_foto),
         ...(paraAdm ? { telefone: p.ganhador_telefone, cpf: p.ganhador_cpf, email: p.ganhador_email } : {}),
       } : null,
     })),
@@ -349,7 +350,7 @@ app.get('/api/sorteios/:id/surpresinha', contaPub, wrap(async (req, res) => {
   ok(res, { cartelas, numeros: nums });
 }));
 
-const jogadorFmt = (j) => ({ nome: j.nome, cidade: j.cidade, email: j.email, telefone: j.telefone, cpf: j.cpf });
+const jogadorFmt = (j) => ({ nome: j.nome, cidade: j.cidade, email: j.email, telefone: j.telefone, cpf: j.cpf, foto: fotoUrl(j.foto_id) });
 app.post('/api/cadastro', contaPub, wrap(async (req, res) => {
   let { nome, cpf, telefone, email, cidade } = req.body || {};
   nome = String(nome || '').trim(); cpf = so(cpf); telefone = so(telefone); email = String(email || '').trim().toLowerCase(); cidade = String(cidade || '').trim();
@@ -381,6 +382,23 @@ app.put('/api/eu', ...jogador(async (req, res) => {
   if (tel && (tel.length < 10 || tel.length > 11)) return erro(res, 'Telefone inválido');
   await q(`UPDATE jogadores SET email=COALESCE(NULLIF($1,''),email), cidade=COALESCE(NULLIF($2,''),cidade), telefone=COALESCE(NULLIF($3,''),telefone) WHERE id=$4`,
     [String(email || '').trim().toLowerCase(), String(cidade || '').trim(), tel, req.jogador.id]);
+  ok(res);
+}));
+
+// foto do perfil do jogador
+app.post('/api/eu/foto', ...jogador(async (req, res) => {
+  const m = String(req.body?.dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (!m) return erro(res, 'Imagem inválida');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 1024 * 1024) return erro(res, 'Foto muito grande');
+  const r = await q(`INSERT INTO midias(conta_id, mime, dados) VALUES($1,$2,$3) RETURNING id`, [req.conta.id, m[1], buf]);
+  const antiga = req.jogador.foto_id;
+  await q(`UPDATE jogadores SET foto_id=$1 WHERE id=$2`, [r.rows[0].id, req.jogador.id]);
+  if (antiga) q(`DELETE FROM midias WHERE id=$1`, [antiga]).catch(() => {});
+  ok(res, { foto: fotoUrl(r.rows[0].id) });
+}));
+app.delete('/api/eu/foto', ...jogador(async (req, res) => {
+  if (req.jogador.foto_id) { await q(`UPDATE jogadores SET foto_id=NULL WHERE id=$1`, [req.jogador.id]); q(`DELETE FROM midias WHERE id=$1`, [req.jogador.foto_id]).catch(() => {}); }
   ok(res);
 }));
 
@@ -517,13 +535,13 @@ app.get('/api/resultados', contaPub, wrap(async (req, res) => {
 app.get('/api/ganhadores', contaPub, wrap(async (req, res) => {
   const lim = Math.min(parseInt(req.query.limite) || 30, 200);
   const r = await q(`
-    SELECT p.*, s.titulo, s.data_hora, j.nome, j.cidade, c.numeros
+    SELECT p.*, s.titulo, s.data_hora, j.nome, j.cidade, j.foto_id, c.numeros
     FROM premios p JOIN sorteios s ON s.id=p.sorteio_id
     JOIN cartelas c ON c.id=p.ganhador_cartela_id JOIN jogadores j ON j.id=c.jogador_id
     WHERE s.conta_id=$1 ORDER BY p.ganho_em DESC NULLS LAST LIMIT $2`, [req.conta.id, lim]);
   ok(res, {
     ganhadores: r.rows.map((p) => ({
-      nome: nomePublico(p.nome, req.cfg), cidade: p.cidade, ordem: p.ordem, descricao: p.descricao, valor: p.valor != null ? Number(p.valor) : null,
+      nome: nomePublico(p.nome, req.cfg), cidade: p.cidade, foto: fotoUrl(p.foto_id), ordem: p.ordem, descricao: p.descricao, valor: p.valor != null ? Number(p.valor) : null,
       imagem: p.imagem_id ? `/midia/${p.imagem_id}` : null, entregue: p.entregue, numero: p.numero_sorteado,
       cartela: nCartela(p.ganhador_cartela_id), numeros: p.numeros, sorteio: { id: p.sorteio_id, titulo: p.titulo, dataHora: p.data_hora },
     })),
@@ -709,11 +727,11 @@ app.post('/api/adm/sorteios', adm, wrap(async (req, res) => {
 app.put('/api/adm/sorteios/:id', adm, wrap(async (req, res) => {
   const s = await sorteioDaConta(req.params.id, req.conta.id);
   if (!s) return erro(res, 'Sorteio não encontrado', 404);
-  const { titulo, dataHora, valorCartela, youtube } = req.body || {};
+  const { titulo, dataHora, valorCartela, youtube, video } = req.body || {};
   const vendas = (await q(`SELECT COUNT(*)::int n FROM compras WHERE sorteio_id=$1 AND status IN ('pago','pendente')`, [s.id])).rows[0].n;
   if (valorCartela !== undefined && Number(valorCartela) !== Number(s.valor_cartela) && vendas > 0) return erro(res, 'Não dá pra mudar o valor depois que começou a vender');
-  await q(`UPDATE sorteios SET titulo=COALESCE($1,titulo), data_hora=COALESCE($2,data_hora), valor_cartela=COALESCE($3,valor_cartela), youtube_link=COALESCE($4,youtube_link) WHERE id=$5`,
-    [titulo || null, dataHora || null, valorCartela !== undefined ? Number(valorCartela) : null, youtube !== undefined ? youtube : null, s.id]);
+  await q(`UPDATE sorteios SET titulo=COALESCE($1,titulo), data_hora=COALESCE($2,data_hora), valor_cartela=COALESCE($3,valor_cartela), youtube_link=COALESCE($4,youtube_link), video_link=COALESCE($6,video_link) WHERE id=$5`,
+    [titulo || null, dataHora || null, valorCartela !== undefined ? Number(valorCartela) : null, youtube !== undefined ? youtube : null, s.id, video !== undefined ? String(video).trim() : null]);
   emitirSorteio(s.id);
   ok(res);
 }));
@@ -860,12 +878,18 @@ app.post('/api/adm/compras/:id/devolvido', adm, wrap(async (req, res) => {
 
 app.get('/api/adm/jogadores', adm, wrap(async (req, res) => {
   const b = String(req.query.busca || '').trim();
-  const r = await q(`SELECT j.id, j.nome, j.cpf, j.telefone, j.email, j.cidade, j.criado_em,
+  const r = await q(`SELECT j.id, j.nome, j.cpf, j.telefone, j.email, j.cidade, j.criado_em, j.foto_id,
      (SELECT COUNT(*)::int FROM cartelas c JOIN compras co ON co.id=c.compra_id WHERE c.jogador_id=j.id AND co.status='pago') AS cartelas,
      (SELECT COALESCE(SUM(valor),0) FROM compras WHERE jogador_id=j.id AND status='pago') AS gasto
      FROM jogadores j WHERE j.conta_id=$3 AND ($1='' OR lower(j.nome) LIKE '%'||lower($1)||'%' OR j.cpf LIKE '%'||$2||'%' OR j.telefone LIKE '%'||$2||'%')
      ORDER BY j.id DESC LIMIT 300`, [b, so(b) || '-', req.conta.id]);
-  ok(res, { jogadores: r.rows.map((j) => ({ ...j, gasto: Number(j.gasto) })) });
+  ok(res, { jogadores: r.rows.map((j) => ({ ...j, foto: fotoUrl(j.foto_id), gasto: Number(j.gasto) })) });
+}));
+app.post('/api/adm/jogadores/:id/remover-foto', adm, wrap(async (req, res) => {
+  const j = (await q(`SELECT id, foto_id FROM jogadores WHERE id=$1 AND conta_id=$2`, [parseInt(req.params.id) || 0, req.conta.id])).rows[0];
+  if (!j) return erro(res, 'Jogador não encontrado', 404);
+  if (j.foto_id) { await q(`UPDATE jogadores SET foto_id=NULL WHERE id=$1`, [j.id]); await q(`DELETE FROM midias WHERE id=$1`, [j.foto_id]); }
+  ok(res);
 }));
 
 // sorteio ao vivo
