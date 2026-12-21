@@ -213,6 +213,7 @@ async function sorteioCompleto(id, cfg, paraAdm = false) {
       id: p.id, ordem: p.ordem, descricao: p.descricao, valor: p.valor != null ? Number(p.valor) : null,
       imagem: p.imagem_id ? `/midia/${p.imagem_id}` : null, imagemId: p.imagem_id,
       numeroSorteado: p.numero_sorteado, entregue: p.entregue, ganhoEm: p.ganho_em,
+      acumulado: !!p.acumulado, valorAcumulado: Number(p.valor_acumulado || 0), veioAcumulado: !!p.veio_acumulado,
       ganhador: p.ganhador_cartela_id ? {
         nome: paraAdm ? p.ganhador_nome : nomePublico(p.ganhador_nome, cfg), cidade: p.ganhador_cidade,
         cartela: nCartela(p.ganhador_cartela_id), numeros: p.cartela_numeros, foto: fotoUrl(p.ganhador_foto),
@@ -238,6 +239,42 @@ function compraFmt(c, cartelas) {
     criadoEm: c.criado_em, pagoEm: c.pago_em,
     cartelas: (cartelas || []).map((x) => ({ id: x.id, numero: nCartela(x.id), numeros: x.numeros })),
   };
+}
+
+// ======================= ACUMULADOS =======================
+async function totalAcumuladoPendente(contaId) {
+  const r = (await q(`SELECT descricao, valor FROM acumulados WHERE conta_id=$1 AND usado_em IS NULL ORDER BY id`, [contaId])).rows;
+  return { itens: r.map((x) => ({ descricao: x.descricao, valor: x.valor != null ? Number(x.valor) : null })), dinheiro: r.reduce((a, x) => a + Number(x.valor || 0), 0) };
+}
+// coloca os acumulados pendentes no sorteio que está abrindo as vendas
+async function aplicarAcumulados(sorteioId, contaId) {
+  const pend = (await q(`SELECT * FROM acumulados WHERE conta_id=$1 AND usado_em IS NULL ORDER BY id`, [contaId])).rows;
+  if (!pend.length) return;
+  const p1 = (await q(`SELECT * FROM premios WHERE sorteio_id=$1 ORDER BY ordem, id LIMIT 1`, [sorteioId])).rows[0];
+  for (const a of pend) {
+    if (a.valor != null && Number(a.valor) > 0 && p1 && p1.valor != null) {
+      await q(`UPDATE premios SET valor=valor+$1, valor_acumulado=COALESCE(valor_acumulado,0)+$1 WHERE id=$2`, [a.valor, p1.id]);
+    } else {
+      const o = (await q(`SELECT COALESCE(MAX(ordem),0)+1 AS o FROM premios WHERE sorteio_id=$1`, [sorteioId])).rows[0].o;
+      await q(`INSERT INTO premios(sorteio_id, ordem, descricao, valor, veio_acumulado) VALUES($1,$2,$3,$4,true)`, [sorteioId, o, a.descricao, a.valor]);
+    }
+    await q(`UPDATE acumulados SET usado_em=$1 WHERE id=$2`, [sorteioId, a.id]);
+  }
+  console.log('[ACUMULADO] aplicado no sorteio', sorteioId, pend.length, 'item(s)');
+}
+// sorteio cancelado/apagado: o acumulado volta a ficar pendente
+async function devolverAcumulados(sorteioId) {
+  const us = (await q(`SELECT * FROM acumulados WHERE usado_em=$1`, [sorteioId])).rows;
+  if (!us.length) return;
+  await q(`UPDATE premios SET valor=valor-COALESCE(valor_acumulado,0), valor_acumulado=0 WHERE sorteio_id=$1 AND valor_acumulado>0`, [sorteioId]);
+  await q(`DELETE FROM premios WHERE sorteio_id=$1 AND veio_acumulado AND ganhador_cartela_id IS NULL`, [sorteioId]);
+  await q(`UPDATE acumulados SET usado_em=NULL WHERE usado_em=$1`, [sorteioId]);
+}
+async function acumularPremio(client, premio, sorteio) {
+  await client.query(`UPDATE premios SET acumulado=true WHERE id=$1`, [premio.id]);
+  await client.query(`INSERT INTO acumulados(conta_id, premio_id, sorteio_origem, descricao, valor) VALUES($1,$2,$3,$4,$5)`,
+    [sorteio.conta_id, premio.id, sorteio.id, premio.descricao, premio.valor]);
+  await client.query(`INSERT INTO sorteados(sorteio_id, numero, resultado, premio_id) VALUES($1,'----','acumulado',$2)`, [sorteio.id, premio.id]);
 }
 
 // ======================= PAGAMENTO DAS CARTELAS =======================
@@ -651,7 +688,7 @@ app.get('/api/adm/painel', adm, wrap(async (req, res) => {
     lista.push({ ...sc, arrecadado: Number(t.arrecadado), pendentes: t.pendentes, avisaram: t.avisaram, atrasados: t.atrasados });
   }
   const jog = (await q(`SELECT COUNT(*)::int n FROM jogadores WHERE conta_id=$1`, [req.conta.id])).rows[0].n;
-  ok(res, { sorteios: lista, jogadores: jog, pixAutoOk: gatewayConfigurado(req.cfg), pixModo: req.cfg.pixModo, link: linkDe(req.conta.usuario) });
+  ok(res, { sorteios: lista, jogadores: jog, pixAutoOk: gatewayConfigurado(req.cfg), pixModo: req.cfg.pixModo, link: linkDe(req.conta.usuario), acumulado: await totalAcumuladoPendente(req.conta.id) });
 }));
 
 app.get('/api/adm/config', adm, (req, res) => {
@@ -762,7 +799,20 @@ app.post('/api/adm/sorteios/:id/status', adm, wrap(async (req, res) => {
     const canc = (await q(`UPDATE compras SET status='cancelado' WHERE sorteio_id=$1 AND status='pendente' RETURNING id`, [s.id])).rows;
     await liberarNumeros(canc.map((c) => c.id));
   }
+  if (novo === 'finalizado') {
+    // prêmios que ficaram sem ganhador acumulam para o próximo jogo
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const rest = (await client.query(`SELECT * FROM premios WHERE sorteio_id=$1 AND ganhador_cartela_id IS NULL AND NOT acumulado ORDER BY ordem`, [s.id])).rows;
+      for (const p of rest) await acumularPremio(client, p, s);
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); client.release(); throw e; }
+    client.release();
+  }
+  if (novo === 'cancelado') await devolverAcumulados(s.id);
   await q(`UPDATE sorteios SET status=$1, finalizado_em = CASE WHEN $1='finalizado' THEN now() ELSE finalizado_em END WHERE id=$2`, [novo, s.id]);
+  if (novo === 'aberto') await aplicarAcumulados(s.id, req.conta.id);
   emitirSorteio(s.id);
   ok(res);
 }));
@@ -772,6 +822,7 @@ app.delete('/api/adm/sorteios/:id', adm, wrap(async (req, res) => {
   if (!s) return erro(res, 'Sorteio não encontrado', 404);
   const n = (await q(`SELECT COUNT(*)::int n FROM compras WHERE sorteio_id=$1 AND status IN ('pago','pendente','pago_atrasado')`, [s.id])).rows[0].n;
   if (n) return erro(res, 'Este sorteio tem compras. Cancele em vez de apagar.');
+  await devolverAcumulados(s.id);
   await q(`DELETE FROM sorteios WHERE id=$1`, [s.id]);
   io.to('publico:' + req.conta.id).emit('sorteios_mudou');
   ok(res);
@@ -907,7 +958,7 @@ app.post('/api/adm/sorteios/:id/numero', adm, wrap(async (req, res) => {
     if (s.status !== 'ao_vivo') throw new Error('O sorteio não está ao vivo. Toque em "Iniciar sorteio" primeiro.');
     const ja = (await client.query(`SELECT 1 FROM sorteados WHERE sorteio_id=$1 AND numero=$2`, [id, numero])).rows[0];
     if (ja) throw new Error(`O número ${numero} já foi sorteado`);
-    const premio = (await client.query(`SELECT * FROM premios WHERE sorteio_id=$1 AND ganhador_cartela_id IS NULL ORDER BY ordem, id LIMIT 1`, [id])).rows[0];
+    const premio = (await client.query(`SELECT * FROM premios WHERE sorteio_id=$1 AND ganhador_cartela_id IS NULL AND NOT acumulado ORDER BY ordem, id LIMIT 1`, [id])).rows[0];
     if (!premio) throw new Error('Todos os prêmios já têm ganhador');
     const cart = (await client.query(`SELECT c.*, j.nome, j.cidade, j.telefone FROM cartela_numeros cn
       JOIN cartelas c ON c.id=cn.cartela_id JOIN compras co ON co.id=c.compra_id JOIN jogadores j ON j.id=c.jogador_id
@@ -920,7 +971,7 @@ app.post('/api/adm/sorteios/:id/numero', adm, wrap(async (req, res) => {
     if (tipo === 'ganhou') await client.query(`UPDATE premios SET ganhador_cartela_id=$1, numero_sorteado=$2, ganho_em=now() WHERE id=$3`, [cart.id, numero, premio.id]);
     await client.query(`INSERT INTO sorteados(sorteio_id, numero, resultado, cartela_id, premio_id) VALUES($1,$2,$3,$4,$5)`,
       [id, numero, tipo, cart?.id || null, tipo === 'ganhou' ? premio.id : null]);
-    const resta = (await client.query(`SELECT COUNT(*)::int n FROM premios WHERE sorteio_id=$1 AND ganhador_cartela_id IS NULL`, [id])).rows[0].n;
+    const resta = (await client.query(`SELECT COUNT(*)::int n FROM premios WHERE sorteio_id=$1 AND ganhador_cartela_id IS NULL AND NOT acumulado`, [id])).rows[0].n;
     if (resta === 0) await client.query(`UPDATE sorteios SET status='finalizado', finalizado_em=now() WHERE id=$1`, [id]);
     await client.query('COMMIT');
     resultado = {
@@ -944,17 +995,46 @@ app.post('/api/adm/sorteios/:id/numero', adm, wrap(async (req, res) => {
   ok(res, { resultado });
 }));
 
+app.post('/api/adm/sorteios/:id/acumular', adm, wrap(async (req, res) => {
+  const s0 = await sorteioDaConta(req.params.id, req.conta.id);
+  if (!s0) return erro(res, 'Sorteio não encontrado', 404);
+  const client = await pool.connect();
+  let premio, resta;
+  try {
+    await client.query('BEGIN');
+    const s = (await client.query(`SELECT * FROM sorteios WHERE id=$1 FOR UPDATE`, [s0.id])).rows[0];
+    if (s.status !== 'ao_vivo') throw new Error('O sorteio não está ao vivo');
+    premio = (await client.query(`SELECT * FROM premios WHERE sorteio_id=$1 AND ganhador_cartela_id IS NULL AND NOT acumulado ORDER BY ordem, id LIMIT 1`, [s.id])).rows[0];
+    if (!premio) throw new Error('Não há prêmio para acumular');
+    await acumularPremio(client, premio, s);
+    resta = (await client.query(`SELECT COUNT(*)::int n FROM premios WHERE sorteio_id=$1 AND ganhador_cartela_id IS NULL AND NOT acumulado`, [s.id])).rows[0].n;
+    if (resta === 0) await client.query(`UPDATE sorteios SET status='finalizado', finalizado_em=now() WHERE id=$1`, [s.id]);
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); client.release(); return erro(res, e.message); }
+  client.release();
+  io.to('sorteio:' + s0.id).emit('premio_acumulado', { ordem: premio.ordem, descricao: premio.descricao, valor: premio.valor != null ? Number(premio.valor) : null, finalizado: resta === 0 });
+  emitirSorteio(s0.id);
+  ok(res, { premio: { ordem: premio.ordem, descricao: premio.descricao }, finalizado: resta === 0 });
+}));
+
+app.get('/api/adm/acumulados', adm, wrap(async (req, res) => ok(res, await totalAcumuladoPendente(req.conta.id))));
+
 app.post('/api/adm/sorteios/:id/desfazer', adm, wrap(async (req, res) => {
   const s = await sorteioDaConta(req.params.id, req.conta.id);
   if (!s) return erro(res, 'Sorteio não encontrado', 404);
   const u = (await q(`SELECT * FROM sorteados WHERE sorteio_id=$1 ORDER BY id DESC LIMIT 1`, [s.id])).rows[0];
   if (!u) return erro(res, 'Nenhum número para desfazer');
-  if (u.premio_id) await q(`UPDATE premios SET ganhador_cartela_id=NULL, numero_sorteado=NULL, ganho_em=NULL, entregue=false WHERE id=$1`, [u.premio_id]);
+  if (u.resultado === 'acumulado') {
+    const usado = (await q(`SELECT usado_em FROM acumulados WHERE premio_id=$1`, [u.premio_id])).rows[0];
+    if (usado && usado.usado_em) return erro(res, 'Esse acumulado já foi para outro sorteio. Não dá pra desfazer.');
+    await q(`DELETE FROM acumulados WHERE premio_id=$1`, [u.premio_id]);
+    await q(`UPDATE premios SET acumulado=false WHERE id=$1`, [u.premio_id]);
+  } else if (u.premio_id) await q(`UPDATE premios SET ganhador_cartela_id=NULL, numero_sorteado=NULL, ganho_em=NULL, entregue=false WHERE id=$1`, [u.premio_id]);
   await q(`DELETE FROM sorteados WHERE id=$1`, [u.id]);
   await q(`UPDATE sorteios SET status='ao_vivo', finalizado_em=NULL WHERE id=$1 AND status='finalizado'`, [s.id]);
   io.to('sorteio:' + s.id).emit('numero_desfeito', { numero: u.numero });
   emitirSorteio(s.id);
-  ok(res, { numero: u.numero });
+  ok(res, { numero: u.resultado === 'acumulado' ? 'o acúmulo' : u.numero });
 }));
 
 // ======================= PAINEL DO DONO (você) =======================

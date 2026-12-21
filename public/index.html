@@ -141,6 +141,7 @@ select.sel option{background:#0b1650}
 .p-pend{background:linear-gradient(180deg,#ffb33a,#b55a00)}
 .p-pre{background:linear-gradient(180deg,#ffd34d,#b57a00);color:#3a1d00}
 .p-canc{background:#555a75}
+.p-vm{background:linear-gradient(180deg,#ff4d5b,#a30c18);border-color:#ffc928;color:#fff}
 
 .bil{display:flex;gap:10px;align-items:center;padding:10px}
 .bil .info{flex:1;font-size:13.5px;line-height:1.55}
@@ -284,6 +285,9 @@ function ytEmbed(l){
 function avatarHtml(nome, foto, estilo){
   return foto ? '<img class="avatar" src="' + esc(foto) + '" style="object-fit:cover;' + (estilo || '') + '">' : '<div class="avatar" style="' + (estilo || '') + '">' + iniciais(nome) + '</div>';
 }
+function numerosReais(s){ return s.sorteados.filter(function(x){ return x.resultado !== 'acumulado'; }); }
+function temAcumulado(s){ return s.premios.some(function(p){ return p.valorAcumulado > 0 || p.veioAcumulado; }); }
+function tagAcum(p){ return p.valorAcumulado > 0 ? ' <span class="pill p-vm" style="font-size:12px">🔥 ACUMULADO +' + brl(p.valorAcumulado) + '</span>' : p.veioAcumulado ? ' <span class="pill p-vm" style="font-size:12px">🔥 ACUMULADO</span>' : ''; }
 function videoDe(s){ return s.video || (s.status === 'finalizado' ? s.youtube : '') || ''; }
 function ytEmbedGravado(l){ var e = ytEmbed(l); return e ? e.replace('autoplay=1&mute=1&', '') : ''; }
 var VIDEOS = {};
@@ -359,6 +363,7 @@ function tInicio(){
   var vivo = SORTEIOS.find(function(x){ return x.status === 'ao_vivo'; });
   $('app').innerHTML =
     (vivo ? '<a href="#aovivo" style="text-decoration:none"><div class="faixa" style="animation:pisca 1.2s infinite alternate"><h1>🔴 AO VIVO AGORA</h1><p>' + esc(vivo.titulo) + ' — toque para acompanhar</p></div></a><style>@keyframes pisca{to{box-shadow:0 0 34px #ff2a3a}}</style>' : '') +
+    (s && temAcumulado(s) ? '<a href="#premios" style="text-decoration:none;color:#fff"><div class="faixa" style="background:linear-gradient(180deg,#ffb33a,#d96b00 55%,#8a3a00);border-color:#ffe27a"><h1>🔥 PRÊMIO ACUMULADO!</h1><p>' + esc(s.premios[0].descricao) + (s.premios[0].valor ? ' — ' + brl(s.premios[0].valor) : '') + '</p></div></a>' : '') +
     '<div class="grade">' +
       tile('comprar', 't-az', '🛒', 'Comprar<br>Cartela') + tile('bilhetes', 't-la', '🎟️', 'Meus<br>Bilhetes') + tile('premios', 't-ro', '🎁', 'Prêmios') +
       tile('aovivo', 't-vm', '📡', 'Sorteio<br>Ao Vivo') + tile('resultados', 't-vd', '🏆', 'Resultados') + tile('ganhadores', 't-az', '👥', 'Ganhadores') +
@@ -678,14 +683,14 @@ function blocoResultado(s){
     '<span class="pill p-pre" style="font-size:13px">' + dia(s.dataHora) + ' ⏰ ' + hora(s.dataHora) + '</span></div>' +
     (s.status === 'ao_vivo' ? '<div class="pill p-ok" style="margin-bottom:8px">🔴 Em andamento</div>' : '') +
     '<div class="titulo-font" style="text-align:center;font-size:20px;font-weight:800;font-style:italic;margin-bottom:6px">Números Sorteados</div>' +
-    '<div class="bolas" style="margin-bottom:10px">' + (s.sorteados.length ? s.sorteados.map(function(x){ return '<span class="bola pq ' + (x.resultado === 'ganhou' ? 'g' : 'nv') + '" title="' + (x.resultado === 'ganhou' ? 'Premiado' : 'Não vendido') + '">' + x.numero + '</span>'; }).join('') : '<span class="muted">Nenhum número ainda</span>') + '</div>' +
+    '<div class="bolas" style="margin-bottom:10px">' + (numerosReais(s).length ? numerosReais(s).map(function(x){ return '<span class="bola pq ' + (x.resultado === 'ganhou' ? 'g' : 'nv') + '" title="' + (x.resultado === 'ganhou' ? 'Premiado' : 'Não vendido') + '">' + x.numero + '</span>'; }).join('') : '<span class="muted">Nenhum número ainda</span>') + '</div>' +
     botaoVideo(s) +
-    (s.sorteados.some(function(x){ return x.resultado !== 'ganhou'; }) ? '<p class="muted" style="text-align:center;margin-bottom:8px">Números riscados: não vendidos (sorteado de novo)</p>' : '') +
+    (numerosReais(s).some(function(x){ return x.resultado !== 'ganhou'; }) ? '<p class="muted" style="text-align:center;margin-bottom:8px">Números riscados: não vendidos (sorteado de novo)</p>' : '') +
     s.premios.map(function(p){
       return '<div class="card neon-o" style="margin-bottom:8px"><div class="gan" style="padding:0"><div class="medal m' + Math.min(p.ordem, 4) + '">' + p.ordem + 'º</div>' +
         (p.ganhador ? avatarHtml(p.ganhador.nome, p.ganhador.foto) + '<div class="nm"><div class="n">' + esc(p.ganhador.nome) + '</div><div class="muted">📍 ' + esc(p.ganhador.cidade || '') + '</div><div class="muted">Cartela ' + p.ganhador.cartela + ' • nº <b style="color:#fff">' + p.numeroSorteado + '</b></div></div>'
-          : '<div class="nm muted">Aguardando ganhador</div>') + '</div>' +
-        '<div class="prem-res"><span><span class="muted" style="font-weight:800">Prêmio: </span><b style="color:var(--ouro)">' + esc(p.descricao) + '</b></span>' +
+          : '<div class="nm muted">' + (p.acumulado ? '<b style="color:var(--ouro)">➡️ Ninguém ganhou — ACUMULOU para o próximo sorteio</b>' : 'Aguardando ganhador') + '</div>') + '</div>' +
+        '<div class="prem-res"><span><span class="muted" style="font-weight:800">Prêmio: </span><b style="color:var(--ouro)">' + esc(p.descricao) + '</b>' + tagAcum(p) + '</span>' +
         '<span style="text-align:right;flex:none">' + (p.valor ? '<b style="color:#ffe600">' + brl(p.valor) + '</b><br>' : '') + (p.ganhador ? '<span class="muted" style="font-size:12px">' + (p.entregue ? '✅ Entregue' : '⏳ A entregar') + '</span>' : '') + '</span></div></div>';
     }).join('') + '</div>';
 }
@@ -726,8 +731,8 @@ function tAoVivo(){
 }
 function desenharAoVivo(girando){
   var s = SV; if (!s) return;
-  var atual = s.premios.find(function(p){ return !p.ganhador; });
-  var ult = s.sorteados[s.sorteados.length - 1];
+  var atual = s.premios.find(function(p){ return !p.ganhador && !p.acumulado; });
+  var nr = numerosReais(s); var ult = nr[nr.length - 1];
   var yt = s.status === 'finalizado' ? ytEmbedGravado(videoDe(s)) : ytEmbed(s.youtube);
   var cores = ['#ff3b4a', '#ffc928', '#2f6bff', '#16c45a', '#9b3dff', '#ff8a1f', '#00c2ff'];
   var bolinhas = '';
@@ -745,10 +750,10 @@ function desenharAoVivo(girando){
       '<div class="stat"><span class="e">⏰</span><span>Horário<b>' + hora(s.dataHora) + '</b></span></div></div>' +
       (atual ? '<div class="principal" style="margin-top:14px;padding:12px"><div class="tag" style="font-size:16px">' + atual.ordem + 'º Prêmio</div><div class="d" style="margin-top:6px;color:var(--ouro);font-size:20px">' + esc(atual.descricao) + '</div>' + (atual.valor ? '<div class="v" style="font-size:32px">' + brl(atual.valor) + '</div>' : '') + '</div>' : '') +
     '</div></div>' +
-    '<div class="card neon-r"><h3>✅ Números Sorteados</h3><div class="bolas">' + (s.sorteados.length ? s.sorteados.slice().reverse().map(function(x){ return '<span class="bola pq ' + (x.resultado === 'ganhou' ? 'g' : 'nv') + (meus.indexOf(x.numero) >= 0 ? ' verm' : '') + '">' + x.numero + '</span>'; }).join('') : '<span class="muted">Aguardando o primeiro número...</span>') + '</div></div>' +
+    '<div class="card neon-r"><h3>✅ Números Sorteados</h3><div class="bolas">' + (nr.length ? nr.slice().reverse().map(function(x){ return '<span class="bola pq ' + (x.resultado === 'ganhou' ? 'g' : 'nv') + (meus.indexOf(x.numero) >= 0 ? ' verm' : '') + '">' + x.numero + '</span>'; }).join('') : '<span class="muted">Aguardando o primeiro número...</span>') + '</div></div>' +
     '<div class="card"><h3>🏆 Prêmios</h3>' + s.premios.map(function(p){
       return '<div class="entre" style="padding:8px 0;border-bottom:1px solid #ffffff14"><span><b>' + p.ordem + 'º</b> ' + esc(p.descricao) + (p.valor ? ' — ' + brl(p.valor) : '') + '</span>' +
-        (p.ganhador ? '<span style="text-align:right;color:var(--ouro);font-weight:900">' + esc(p.ganhador.nome) + '<br><span class="muted">nº ' + p.numeroSorteado + '</span></span>' : '<span class="muted">—</span>') + '</div>';
+        (p.ganhador ? '<span style="text-align:right;color:var(--ouro);font-weight:900">' + esc(p.ganhador.nome) + '<br><span class="muted">nº ' + p.numeroSorteado + '</span></span>' : p.acumulado ? '<span style="color:var(--ouro);font-weight:900">➡️ Acumulou</span>' : '<span class="muted">—</span>') + '</div>';
     }).join('') + '</div>' +
     '<button class="btn" onclick="ir(\'comprar\')">🛒 Comprar Cartela</button>';
 }
@@ -782,9 +787,10 @@ function tPremios(){
   var p1 = s.premios[0], resto = s.premios.slice(1);
   $('app').innerHTML = '<div class="faixa azul"><h1>🏆 Prêmios do Sorteio</h1><p>' + esc(s.titulo) + ' — ' + dt(s.dataHora) + '</p></div>' +
     '<div class="principal" style="margin-top:26px"><div class="tag">👑 Prêmio Principal</div>' + (p1.imagem ? '<img src="' + esc(p1.imagem) + '">' : '<div style="font-size:60px;margin-top:6px">' + emojiPremio(p1.descricao + (p1.valor ? ' r$' : '')) + '</div>') +
-      (p1.valor ? '<div class="v">' + brl(p1.valor) + '</div>' : '') + '<div class="d">' + esc(p1.descricao) + '</div></div>' +
+      (p1.valor ? '<div class="v">' + brl(p1.valor) + '</div>' : '') + '<div class="d">' + esc(p1.descricao) + '</div>' +
+      (p1.valorAcumulado > 0 ? '<div class="pill p-vm" style="margin-top:8px;font-size:16px">🔥 ACUMULADO — inclui ' + brl(p1.valorAcumulado) + ' do sorteio anterior</div>' : p1.veioAcumulado ? '<div class="pill p-vm" style="margin-top:8px">🔥 ACUMULADO</div>' : '') + '</div>' +
     (resto.length ? '<div class="card" style="margin-top:14px"><h3 style="justify-content:center">🎁 Demais Prêmios</h3><div class="prs">' + resto.map(function(p){
-      return '<div class="pr">' + (p.imagem ? '<img src="' + esc(p.imagem) + '">' : '<div class="em">' + emojiPremio(p.descricao) + '</div>') + '<div>' + esc(p.descricao) + '</div>' + (p.valor ? '<div style="color:var(--ouro)">' + brl(p.valor) + '</div>' : '') + '<span class="o">' + p.ordem + 'º Prêmio</span></div>';
+      return '<div class="pr">' + (p.imagem ? '<img src="' + esc(p.imagem) + '">' : '<div class="em">' + emojiPremio(p.descricao) + '</div>') + '<div>' + esc(p.descricao) + '</div>' + (p.valor ? '<div style="color:var(--ouro)">' + brl(p.valor) + '</div>' : '') + '<span class="o">' + p.ordem + 'º Prêmio</span>' + (p.veioAcumulado || p.valorAcumulado > 0 ? '<div style="margin-top:6px">' + tagAcum(p) + '</div>' : '') + '</div>';
     }).join('') + '</div></div>' : '') +
     '<button class="btn" onclick="ir(\'comprar\')">🎟️ Comprar Cartela ›</button>';
 }
@@ -872,6 +878,12 @@ function conectarSocket(){
   SOCK.on('sorteio', function(s){ if (s.id === aoVivoId) { SV = s; if (location.hash.indexOf('aovivo') >= 0) desenharAoVivo(); } });
   SOCK.on('numero_sorteado', function(r){
     if (location.hash.indexOf('aovivo') >= 0) { desenharAoVivo(true); mostrarNumero(r); }
+  });
+  SOCK.on('premio_acumulado', function(p){
+    if (location.hash.indexOf('aovivo') < 0) return;
+    var el = document.createElement('div'); el.className = 'flash';
+    el.innerHTML = '<div class="cx"><div style="font-size:70px">🔥</div><div class="titulo-font" style="font-size:40px;color:var(--ouro);font-weight:800">ACUMULOU!</div><div style="font-weight:800;font-size:18px;margin-top:8px">Ninguém ganhou o ' + p.ordem + 'º prêmio (' + esc(p.descricao) + ').<br>Ele vai para o próximo sorteio!</div></div>';
+    document.body.appendChild(el); el.onclick = function(){ el.remove(); }; setTimeout(function(){ el.remove(); }, 6000);
   });
   SOCK.on('compra_paga', function(c){
     PEND = Math.max(0, PEND - 1); carregarMeusNumeros();

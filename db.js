@@ -136,6 +136,20 @@ async function initDb() {
     ALTER TABLE jogadores DROP CONSTRAINT IF EXISTS jogadores_cpf_key;
     ALTER TABLE sorteios ADD COLUMN IF NOT EXISTS video_link TEXT DEFAULT '';
     ALTER TABLE jogadores ADD COLUMN IF NOT EXISTS foto_id INT;
+    -- prêmios acumulados (sorteio sem ganhador passa para o próximo)
+    ALTER TABLE premios ADD COLUMN IF NOT EXISTS acumulado BOOLEAN DEFAULT false;        -- não saiu: foi para o próximo jogo
+    ALTER TABLE premios ADD COLUMN IF NOT EXISTS valor_acumulado NUMERIC(10,2) DEFAULT 0;  -- parte do valor que veio acumulada
+    ALTER TABLE premios ADD COLUMN IF NOT EXISTS veio_acumulado BOOLEAN DEFAULT false;   -- prêmio extra que veio de outro jogo
+    CREATE TABLE IF NOT EXISTS acumulados (
+      id SERIAL PRIMARY KEY,
+      conta_id INT NOT NULL,
+      premio_id INT,                 -- prêmio que não saiu
+      sorteio_origem INT,
+      descricao TEXT NOT NULL,
+      valor NUMERIC(10,2),
+      usado_em INT,                  -- sorteio que recebeu o acumulado
+      criado_em TIMESTAMPTZ DEFAULT now()
+    );
 
     CREATE UNIQUE INDEX IF NOT EXISTS uq_jogador_conta_cpf ON jogadores(conta_id, cpf);
     CREATE INDEX IF NOT EXISTS idx_sorteios_conta ON sorteios(conta_id);
