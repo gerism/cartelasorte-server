@@ -858,8 +858,25 @@ app.post('/api/adm/sorteios/limpar', adm, wrap(async (req, res) => {
 }));
 
 // prêmios
+// reconhece prêmio em dinheiro escrito como texto: "1000 REAIS", "R$ 1.500,00", "mil reais", "2 mil em dinheiro"
+function lerDinheiro(txt) {
+  const t = String(txt || '').toLowerCase().trim();
+  if (!/(reais|r\$|dinheiro|pix)/.test(t)) return null;
+  const resto = t.replace(/r\$|reais|real|em dinheiro|dinheiro|no pix|pix|de|em/g, ' ').replace(/\s+/g, ' ').trim();
+  let m = resto.match(/^([\d.,]+)\s*mil$/);
+  if (m) return Number(m[1].replace(',', '.')) * 1000 || null;
+  if (resto === 'mil') return 1000;
+  m = resto.match(/^[\d.,]+$/);
+  if (!m) return null;
+  let n = resto;
+  if (/,\d{1,2}$/.test(n)) n = n.split('.').join('').replace(',', '.');   // 1.500,00
+  else n = n.split('.').join('').split(',').join('');                     // 1.000 ou 1000
+  const v = Number(n);
+  return v > 0 ? v : null;
+}
 // dinheiro: precisa de valor; objeto: precisa de descrição
 function normPremio(p) {
+  if (p?.tipo !== 'dinheiro' && !(Number(p?.valor) > 0) && lerDinheiro(p?.descricao)) p = { ...p, tipo: 'dinheiro', valor: lerDinheiro(p.descricao) };
   const tipo = p?.tipo === 'dinheiro' ? 'dinheiro' : (p?.tipo === 'objeto' ? 'objeto' : (p?.valor && !p?.descricao ? 'dinheiro' : 'objeto'));
   const valor = p?.valor === '' || p?.valor == null ? null : Number(p.valor);
   if (tipo === 'dinheiro') {
@@ -1290,6 +1307,13 @@ app.get('/:usuario', (req, res, next) => {
 // ======================= INICIAR =======================
 (async () => {
   await initDb();
+  // prêmios antigos digitados como texto ("1000 REAIS") passam a ser dinheiro, pra somar quando acumular
+  for (const p of (await q(`SELECT p.id, p.descricao, p.valor FROM premios p JOIN sorteios s ON s.id=p.sorteio_id WHERE p.tipo='objeto' AND s.status<>'finalizado' AND p.ganhador_cartela_id IS NULL`)).rows) {
+    const v = lerDinheiro(p.descricao); if (v && !(Number(p.valor) > 0)) await q(`UPDATE premios SET tipo='dinheiro', valor=$1, descricao='Dinheiro' WHERE id=$2`, [v, p.id]);
+  }
+  for (const a of (await q(`SELECT id, descricao, valor FROM acumulados WHERE COALESCE(tipo,'objeto')='objeto'`)).rows) {
+    const v = Number(a.valor) > 0 ? null : lerDinheiro(a.descricao); if (v) await q(`UPDATE acumulados SET tipo='dinheiro', valor=$1, descricao='Dinheiro' WHERE id=$2`, [v, a.id]);
+  }
   await carregarDono();
   if (!ADMIN_SENHA) console.log('⚠️  ADMIN_SENHA não definida: o painel /admin fica desligado.');
   setInterval(ciclo, 20000);
