@@ -363,7 +363,7 @@ function tInicio(){
   var vivo = SORTEIOS.find(function(x){ return x.status === 'ao_vivo'; });
   $('app').innerHTML =
     (vivo ? '<a href="#aovivo" style="text-decoration:none"><div class="faixa" style="animation:pisca 1.2s infinite alternate"><h1>🔴 AO VIVO AGORA</h1><p>' + esc(vivo.titulo) + ' — toque para acompanhar</p></div></a><style>@keyframes pisca{to{box-shadow:0 0 34px #ff2a3a}}</style>' : '') +
-    (s && temAcumulado(s) ? '<a href="#premios" style="text-decoration:none;color:#fff"><div class="faixa" style="background:linear-gradient(180deg,#ffb33a,#d96b00 55%,#8a3a00);border-color:#ffe27a"><h1>🔥 PRÊMIO ACUMULADO!</h1><p>' + esc(s.premios[0].descricao) + (s.premios[0].valor ? ' — ' + brl(s.premios[0].valor) : '') + '</p></div></a>' : '') +
+    (s && temAcumulado(s) ? '<a href="#premios" style="text-decoration:none;color:#fff"><div class="faixa" style="background:linear-gradient(180deg,#ffb33a,#d96b00 55%,#8a3a00);border-color:#ffe27a"><h1>🔥 PRÊMIO ACUMULADO!</h1><p>' + esc(s.premios[0].descricao) + (s.premios[0].valor && s.premios[0].tipo !== 'dinheiro' ? ' — ' + brl(s.premios[0].valor) : '') + '</p></div></a>' : '') +
     '<div class="grade">' +
       tile('comprar', 't-az', '🛒', 'Comprar<br>Cartela') + tile('bilhetes', 't-la', '🎟️', 'Meus<br>Bilhetes') + tile('premios', 't-ro', '🎁', 'Prêmios') +
       tile('aovivo', 't-vm', '📡', 'Sorteio<br>Ao Vivo') + tile('resultados', 't-vd', '🏆', 'Resultados') + tile('ganhadores', 't-az', '👥', 'Ganhadores') +
@@ -691,7 +691,7 @@ function blocoResultado(s){
         (p.ganhador ? avatarHtml(p.ganhador.nome, p.ganhador.foto) + '<div class="nm"><div class="n">' + esc(p.ganhador.nome) + '</div><div class="muted">📍 ' + esc(p.ganhador.cidade || '') + '</div><div class="muted">Cartela ' + p.ganhador.cartela + ' • nº <b style="color:#fff">' + p.numeroSorteado + '</b></div></div>'
           : '<div class="nm muted">' + (p.acumulado ? '<b style="color:var(--ouro)">➡️ Ninguém ganhou — ACUMULOU para o próximo sorteio</b>' : 'Aguardando ganhador') + '</div>') + '</div>' +
         '<div class="prem-res"><span><span class="muted" style="font-weight:800">Prêmio: </span><b style="color:var(--ouro)">' + esc(p.descricao) + '</b>' + tagAcum(p) + '</span>' +
-        '<span style="text-align:right;flex:none">' + (p.valor ? '<b style="color:#ffe600">' + brl(p.valor) + '</b><br>' : '') + (p.ganhador ? '<span class="muted" style="font-size:12px">' + (p.entregue ? '✅ Entregue' : '⏳ A entregar') + '</span>' : '') + '</span></div></div>';
+        '<span style="text-align:right;flex:none">' + (p.valor && p.tipo !== 'dinheiro' ? '<b style="color:#ffe600">' + brl(p.valor) + '</b><br>' : '') + (p.ganhador ? '<span class="muted" style="font-size:12px">' + (p.entregue ? '✅ Entregue' : '⏳ A entregar') + '</span>' : '') + '</span></div></div>';
     }).join('') + '</div>';
 }
 function tabelaRes(L){
@@ -748,11 +748,11 @@ function desenharAoVivo(girando){
       '<div class="stat"><span class="e">🎟️</span><span>Sorteando<b>' + (atual ? atual.ordem + 'º prêmio' : 'Encerrado') + '</b></span></div>' +
       '<div class="stat"><span class="e">📅</span><span>Data<b>' + dia(s.dataHora) + '</b></span></div>' +
       '<div class="stat"><span class="e">⏰</span><span>Horário<b>' + hora(s.dataHora) + '</b></span></div></div>' +
-      (atual ? '<div class="principal" style="margin-top:14px;padding:12px"><div class="tag" style="font-size:16px">' + atual.ordem + 'º Prêmio</div><div class="d" style="margin-top:6px;color:var(--ouro);font-size:20px">' + esc(atual.descricao) + '</div>' + (atual.valor ? '<div class="v" style="font-size:32px">' + brl(atual.valor) + '</div>' : '') + '</div>' : '') +
+      (atual ? '<div class="principal" style="margin-top:14px;padding:12px"><div class="tag" style="font-size:16px">' + atual.ordem + 'º Prêmio</div><div class="d" style="margin-top:6px;color:var(--ouro);font-size:20px">' + esc(atual.descricao) + '</div>' + (atual.valor && atual.tipo !== 'dinheiro' ? '<div class="v" style="font-size:32px">' + brl(atual.valor) + '</div>' : '') + '</div>' : '') +
     '</div></div>' +
     '<div class="card neon-r"><h3>✅ Números Sorteados</h3><div class="bolas">' + (nr.length ? nr.slice().reverse().map(function(x){ return '<span class="bola pq ' + (x.resultado === 'ganhou' ? 'g' : 'nv') + (meus.indexOf(x.numero) >= 0 ? ' verm' : '') + '">' + x.numero + '</span>'; }).join('') : '<span class="muted">Aguardando o primeiro número...</span>') + '</div></div>' +
     '<div class="card"><h3>🏆 Prêmios</h3>' + s.premios.map(function(p){
-      return '<div class="entre" style="padding:8px 0;border-bottom:1px solid #ffffff14"><span><b>' + p.ordem + 'º</b> ' + esc(p.descricao) + (p.valor ? ' — ' + brl(p.valor) : '') + '</span>' +
+      return '<div class="entre" style="padding:8px 0;border-bottom:1px solid #ffffff14"><span><b>' + p.ordem + 'º</b> ' + esc(p.descricao) + (p.valor && p.tipo !== 'dinheiro' ? ' — ' + brl(p.valor) : '') + '</span>' +
         (p.ganhador ? '<span style="text-align:right;color:var(--ouro);font-weight:900">' + esc(p.ganhador.nome) + '<br><span class="muted">nº ' + p.numeroSorteado + '</span></span>' : p.acumulado ? '<span style="color:var(--ouro);font-weight:900">➡️ Acumulou</span>' : '<span class="muted">—</span>') + '</div>';
     }).join('') + '</div>' +
     '<button class="btn" onclick="ir(\'comprar\')">🛒 Comprar Cartela</button>';
@@ -786,11 +786,11 @@ function tPremios(){
   if (!s || !s.premios.length) { $('app').innerHTML = '<div class="faixa azul"><h1>🏆 Prêmios do Sorteio</h1></div><div class="card vazio"><span class="e">🎁</span>Prêmios ainda não divulgados.</div>'; return; }
   var p1 = s.premios[0], resto = s.premios.slice(1);
   $('app').innerHTML = '<div class="faixa azul"><h1>🏆 Prêmios do Sorteio</h1><p>' + esc(s.titulo) + ' — ' + dt(s.dataHora) + '</p></div>' +
-    '<div class="principal" style="margin-top:26px"><div class="tag">👑 Prêmio Principal</div>' + (p1.imagem ? '<img src="' + esc(p1.imagem) + '">' : '<div style="font-size:60px;margin-top:6px">' + emojiPremio(p1.descricao + (p1.valor ? ' r$' : '')) + '</div>') +
-      (p1.valor ? '<div class="v">' + brl(p1.valor) + '</div>' : '') + '<div class="d">' + esc(p1.descricao) + '</div>' +
+    '<div class="principal" style="margin-top:26px"><div class="tag">👑 Prêmio Principal</div>' + (p1.imagem ? '<img src="' + esc(p1.imagem) + '">' : '<div style="font-size:60px;margin-top:6px">' + emojiPremio(p1.tipo === 'dinheiro' ? 'dinheiro' : p1.descricao) + '</div>') +
+      (p1.valor ? '<div class="v">' + brl(p1.valor) + '</div>' : '') + '<div class="d">' + esc(p1.tipo === 'dinheiro' ? 'em dinheiro' : p1.descricao) + '</div>' +
       (p1.valorAcumulado > 0 ? '<div class="pill p-vm" style="margin-top:8px;font-size:16px">🔥 ACUMULADO — inclui ' + brl(p1.valorAcumulado) + ' do sorteio anterior</div>' : p1.veioAcumulado ? '<div class="pill p-vm" style="margin-top:8px">🔥 ACUMULADO</div>' : '') + '</div>' +
     (resto.length ? '<div class="card" style="margin-top:14px"><h3 style="justify-content:center">🎁 Demais Prêmios</h3><div class="prs">' + resto.map(function(p){
-      return '<div class="pr">' + (p.imagem ? '<img src="' + esc(p.imagem) + '">' : '<div class="em">' + emojiPremio(p.descricao) + '</div>') + '<div>' + esc(p.descricao) + '</div>' + (p.valor ? '<div style="color:var(--ouro)">' + brl(p.valor) + '</div>' : '') + '<span class="o">' + p.ordem + 'º Prêmio</span>' + (p.veioAcumulado || p.valorAcumulado > 0 ? '<div style="margin-top:6px">' + tagAcum(p) + '</div>' : '') + '</div>';
+      return '<div class="pr">' + (p.imagem ? '<img src="' + esc(p.imagem) + '">' : '<div class="em">' + emojiPremio(p.descricao) + '</div>') + '<div>' + esc(p.descricao) + '</div>' + (p.valor && p.tipo !== 'dinheiro' ? '<div style="color:var(--ouro)">' + brl(p.valor) + '</div>' : '') + '<span class="o">' + p.ordem + 'º Prêmio</span>' + (p.veioAcumulado || p.valorAcumulado > 0 ? '<div style="margin-top:6px">' + tagAcum(p) + '</div>' : '') + '</div>';
     }).join('') + '</div></div>' : '') +
     '<button class="btn" onclick="ir(\'comprar\')">🎟️ Comprar Cartela ›</button>';
 }
@@ -806,7 +806,7 @@ function tGanhadores(){
       (G.length ? G.map(function(g){
         return '<div class="card gan"><div class="medal m' + Math.min(g.ordem, 4) + '">' + g.ordem + 'º</div>' + avatarHtml(g.nome, g.foto) +
           '<div class="nm"><div class="n">' + esc(g.nome) + '</div><div class="muted">📍 ' + esc(g.cidade || '') + '</div><span class="data-pill">📅 ' + dia(g.sorteio.dataHora) + '</span></div>' +
-          '<div class="p"><span class="muted" style="font-weight:800">Prêmio:</span><b>' + esc(g.descricao) + '</b>' + (g.valor ? '<b>' + brl(g.valor) + '</b>' : '') + '<span class="muted" style="font-size:12px">nº ' + g.numero + (g.entregue ? ' • ✅ entregue' : '') + '</span></div>' +
+          '<div class="p"><span class="muted" style="font-weight:800">Prêmio:</span><b>' + esc(g.descricao) + '</b>' + (g.valor && g.tipo !== 'dinheiro' ? '<b>' + brl(g.valor) + '</b>' : '') + '<span class="muted" style="font-size:12px">nº ' + g.numero + (g.entregue ? ' • ✅ entregue' : '') + '</span></div>' +
           (g.imagem ? '<img class="img" src="' + esc(g.imagem) + '">' : '<span class="img">' + emojiPremio(g.descricao) + '</span>') + '</div>';
       }).join('') : '<div class="card vazio"><span class="e">🏆</span>Ainda não há ganhadores.</div>');
   });

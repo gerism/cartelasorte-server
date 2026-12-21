@@ -140,6 +140,8 @@ async function initDb() {
     ALTER TABLE premios ADD COLUMN IF NOT EXISTS acumulado BOOLEAN DEFAULT false;        -- não saiu: foi para o próximo jogo
     ALTER TABLE premios ADD COLUMN IF NOT EXISTS valor_acumulado NUMERIC(10,2) DEFAULT 0;  -- parte do valor que veio acumulada
     ALTER TABLE premios ADD COLUMN IF NOT EXISTS veio_acumulado BOOLEAN DEFAULT false;   -- prêmio extra que veio de outro jogo
+    ALTER TABLE premios ADD COLUMN IF NOT EXISTS tipo TEXT;   -- dinheiro | objeto
+    UPDATE premios SET tipo = CASE WHEN valor IS NOT NULL AND (descricao ILIKE '%reais%' OR descricao ILIKE '%r$%' OR descricao ILIKE '%dinheiro%') THEN 'dinheiro' ELSE 'objeto' END WHERE tipo IS NULL;
     CREATE TABLE IF NOT EXISTS acumulados (
       id SERIAL PRIMARY KEY,
       conta_id INT NOT NULL,
@@ -147,10 +149,12 @@ async function initDb() {
       sorteio_origem INT,
       descricao TEXT NOT NULL,
       valor NUMERIC(10,2),
+      tipo TEXT DEFAULT 'objeto',
       usado_em INT,                  -- sorteio que recebeu o acumulado
       criado_em TIMESTAMPTZ DEFAULT now()
     );
 
+    ALTER TABLE acumulados ADD COLUMN IF NOT EXISTS tipo TEXT DEFAULT 'objeto';
     CREATE UNIQUE INDEX IF NOT EXISTS uq_jogador_conta_cpf ON jogadores(conta_id, cpf);
     CREATE INDEX IF NOT EXISTS idx_sorteios_conta ON sorteios(conta_id);
     CREATE INDEX IF NOT EXISTS idx_compras_status ON compras(status);

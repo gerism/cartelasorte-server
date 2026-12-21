@@ -49,6 +49,9 @@ const nCartela = (id) => String(id).padStart(7, '0');
 const ok = (res, d = {}) => res.json({ ok: true, ...d });
 const erro = (res, msg, code = 400, extra = {}) => res.status(code).json({ ok: false, erro: msg, ...extra });
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((e) => { console.log('[ERRO]', req.method, req.path, e.message); erro(res, e.message || 'Erro interno', 500); });
+// prêmio em dinheiro: o nome é montado pelo valor (assim, quando acumula, o nome acompanha)
+const brlTxt = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const descPremio = (p) => (p.tipo === 'dinheiro' ? `${brlTxt(p.valor)} em dinheiro` : p.descricao);
 const fotoUrl = (x) => (x ? `/midia/${x}` : null);
 const linkDe = (usuario) => (DOMINIO ? `https://${DOMINIO}/${usuario}` : `/${usuario}`);
 
@@ -210,7 +213,7 @@ async function sorteioCompleto(id, cfg, paraAdm = false) {
     youtube: s.youtube_link, video: s.video_link || '', status: s.status, finalizadoEm: s.finalizado_em,
     cartelasVendidas: vend,
     premios: premios.map((p) => ({
-      id: p.id, ordem: p.ordem, descricao: p.descricao, valor: p.valor != null ? Number(p.valor) : null,
+      id: p.id, ordem: p.ordem, descricao: descPremio(p), tipo: p.tipo || 'objeto', descricaoOriginal: p.descricao, valor: p.valor != null ? Number(p.valor) : null,
       imagem: p.imagem_id ? `/midia/${p.imagem_id}` : null, imagemId: p.imagem_id,
       numeroSorteado: p.numero_sorteado, entregue: p.entregue, ganhoEm: p.ganho_em,
       acumulado: !!p.acumulado, valorAcumulado: Number(p.valor_acumulado || 0), veioAcumulado: !!p.veio_acumulado,
@@ -243,20 +246,21 @@ function compraFmt(c, cartelas) {
 
 // ======================= ACUMULADOS =======================
 async function totalAcumuladoPendente(contaId) {
-  const r = (await q(`SELECT descricao, valor FROM acumulados WHERE conta_id=$1 AND usado_em IS NULL ORDER BY id`, [contaId])).rows;
-  return { itens: r.map((x) => ({ descricao: x.descricao, valor: x.valor != null ? Number(x.valor) : null })), dinheiro: r.reduce((a, x) => a + Number(x.valor || 0), 0) };
+  const r = (await q(`SELECT descricao, valor, tipo FROM acumulados WHERE conta_id=$1 AND usado_em IS NULL ORDER BY id`, [contaId])).rows;
+  return { itens: r.map((x) => ({ descricao: descPremio(x), tipo: x.tipo, valor: x.valor != null ? Number(x.valor) : null })), dinheiro: r.filter((x) => x.tipo === 'dinheiro').reduce((a, x) => a + Number(x.valor || 0), 0) };
 }
 // coloca os acumulados pendentes no sorteio que está abrindo as vendas
 async function aplicarAcumulados(sorteioId, contaId) {
   const pend = (await q(`SELECT * FROM acumulados WHERE conta_id=$1 AND usado_em IS NULL ORDER BY id`, [contaId])).rows;
   if (!pend.length) return;
-  const p1 = (await q(`SELECT * FROM premios WHERE sorteio_id=$1 ORDER BY ordem, id LIMIT 1`, [sorteioId])).rows[0];
   for (const a of pend) {
-    if (a.valor != null && Number(a.valor) > 0 && p1 && p1.valor != null) {
-      await q(`UPDATE premios SET valor=valor+$1, valor_acumulado=COALESCE(valor_acumulado,0)+$1 WHERE id=$2`, [a.valor, p1.id]);
+    // dinheiro: soma no 1º prêmio em dinheiro do novo jogo; objeto (ou sem prêmio em dinheiro): vira prêmio extra
+    const pd = a.tipo === 'dinheiro' ? (await q(`SELECT * FROM premios WHERE sorteio_id=$1 AND tipo='dinheiro' ORDER BY ordem, id LIMIT 1`, [sorteioId])).rows[0] : null;
+    if (pd) {
+      await q(`UPDATE premios SET valor=valor+$1, valor_acumulado=COALESCE(valor_acumulado,0)+$1 WHERE id=$2`, [a.valor, pd.id]);
     } else {
       const o = (await q(`SELECT COALESCE(MAX(ordem),0)+1 AS o FROM premios WHERE sorteio_id=$1`, [sorteioId])).rows[0].o;
-      await q(`INSERT INTO premios(sorteio_id, ordem, descricao, valor, veio_acumulado) VALUES($1,$2,$3,$4,true)`, [sorteioId, o, a.descricao, a.valor]);
+      await q(`INSERT INTO premios(sorteio_id, ordem, descricao, valor, tipo, veio_acumulado) VALUES($1,$2,$3,$4,$5,true)`, [sorteioId, o, a.descricao, a.valor, a.tipo || 'objeto']);
     }
     await q(`UPDATE acumulados SET usado_em=$1 WHERE id=$2`, [sorteioId, a.id]);
   }
@@ -272,8 +276,8 @@ async function devolverAcumulados(sorteioId) {
 }
 async function acumularPremio(client, premio, sorteio) {
   await client.query(`UPDATE premios SET acumulado=true WHERE id=$1`, [premio.id]);
-  await client.query(`INSERT INTO acumulados(conta_id, premio_id, sorteio_origem, descricao, valor) VALUES($1,$2,$3,$4,$5)`,
-    [sorteio.conta_id, premio.id, sorteio.id, premio.descricao, premio.valor]);
+  await client.query(`INSERT INTO acumulados(conta_id, premio_id, sorteio_origem, descricao, valor, tipo) VALUES($1,$2,$3,$4,$5,$6)`,
+    [sorteio.conta_id, premio.id, sorteio.id, premio.descricao, premio.valor, premio.tipo || 'objeto']);
   await client.query(`INSERT INTO sorteados(sorteio_id, numero, resultado, premio_id) VALUES($1,'----','acumulado',$2)`, [sorteio.id, premio.id]);
 }
 
@@ -547,7 +551,7 @@ app.get('/api/meus-bilhetes', ...jogador(async (req, res) => {
   const r = await q(`
     SELECT c.id, c.numeros, co.id AS compra_id, co.status, co.modo, co.expira_em, co.avisou_pago,
            s.id AS sorteio_id, s.titulo, s.data_hora, s.status AS sorteio_status,
-           (SELECT json_agg(json_build_object('ordem', p.ordem, 'descricao', p.descricao, 'valor', p.valor, 'numero', p.numero_sorteado))
+           (SELECT json_agg(json_build_object('ordem', p.ordem, 'descricao', CASE WHEN p.tipo='dinheiro' THEN 'R$ ' || replace(to_char(p.valor,'FM999G999G990D00'),'.',',') || ' em dinheiro' ELSE p.descricao END, 'valor', p.valor, 'numero', p.numero_sorteado))
               FROM premios p WHERE p.ganhador_cartela_id = c.id) AS premios
     FROM cartelas c JOIN compras co ON co.id=c.compra_id JOIN sorteios s ON s.id=c.sorteio_id
     WHERE c.jogador_id=$1 ORDER BY s.data_hora DESC, c.id DESC LIMIT 300`, [req.jogador.id]);
@@ -578,7 +582,7 @@ app.get('/api/ganhadores', contaPub, wrap(async (req, res) => {
     WHERE s.conta_id=$1 ORDER BY p.ganho_em DESC NULLS LAST LIMIT $2`, [req.conta.id, lim]);
   ok(res, {
     ganhadores: r.rows.map((p) => ({
-      nome: nomePublico(p.nome, req.cfg), cidade: p.cidade, foto: fotoUrl(p.foto_id), ordem: p.ordem, descricao: p.descricao, valor: p.valor != null ? Number(p.valor) : null,
+      nome: nomePublico(p.nome, req.cfg), cidade: p.cidade, foto: fotoUrl(p.foto_id), ordem: p.ordem, descricao: descPremio(p), tipo: p.tipo, valor: p.valor != null ? Number(p.valor) : null,
       imagem: p.imagem_id ? `/midia/${p.imagem_id}` : null, entregue: p.entregue, numero: p.numero_sorteado,
       cartela: nCartela(p.ganhador_cartela_id), numeros: p.numeros, sorteio: { id: p.sorteio_id, titulo: p.titulo, dataHora: p.data_hora },
     })),
@@ -591,7 +595,7 @@ app.get('/api/cartela/:numero', contaPub, wrap(async (req, res) => {
     FROM cartelas c JOIN compras co ON co.id=c.compra_id JOIN sorteios s ON s.id=c.sorteio_id JOIN jogadores j ON j.id=c.jogador_id
     WHERE c.id=$1 AND s.conta_id=$2`, [id, req.conta.id])).rows[0];
   if (!r || r.status !== 'pago') return erro(res, 'Cartela não encontrada', 404);
-  const premios = (await q(`SELECT ordem, descricao, valor, numero_sorteado FROM premios WHERE ganhador_cartela_id=$1`, [id])).rows;
+  const premios = (await q(`SELECT ordem, descricao, valor, tipo, numero_sorteado FROM premios WHERE ganhador_cartela_id=$1`, [id])).rows.map((p) => ({ ...p, descricao: descPremio(p) }));
   ok(res, { cartela: { numero: nCartela(r.id), numeros: r.numeros, dono: nomePublico(r.nome, req.cfg), cidade: r.cidade, sorteio: { id: r.sorteio_id, titulo: r.titulo, dataHora: r.data_hora, status: r.sorteio_status }, premios } });
 }));
 
@@ -756,7 +760,10 @@ app.post('/api/adm/sorteios', adm, wrap(async (req, res) => {
   const s = (await q(`INSERT INTO sorteios(conta_id, titulo, data_hora, valor_cartela, youtube_link) VALUES($1,$2,$3,$4,$5) RETURNING *`, [req.conta.id, titulo, dataHora, Number(valorCartela), youtube || ''])).rows[0];
   if (Array.isArray(premios)) {
     let o = 1;
-    for (const p of premios) if (p?.descricao) await q(`INSERT INTO premios(sorteio_id, ordem, descricao, valor) VALUES($1,$2,$3,$4)`, [s.id, o++, p.descricao, p.valor ? Number(p.valor) : null]);
+    for (const p of premios) {
+      const pr = normPremio(p);
+      if (!pr.erro) await q(`INSERT INTO premios(sorteio_id, ordem, descricao, valor, tipo) VALUES($1,$2,$3,$4,$5)`, [s.id, o++, pr.descricao, pr.valor, pr.tipo]);
+    }
   }
   ok(res, { id: s.id });
 }));
@@ -829,16 +836,28 @@ app.delete('/api/adm/sorteios/:id', adm, wrap(async (req, res) => {
 }));
 
 // prêmios
+// dinheiro: precisa de valor; objeto: precisa de descrição
+function normPremio(p) {
+  const tipo = p?.tipo === 'dinheiro' ? 'dinheiro' : (p?.tipo === 'objeto' ? 'objeto' : (p?.valor && !p?.descricao ? 'dinheiro' : 'objeto'));
+  const valor = p?.valor === '' || p?.valor == null ? null : Number(p.valor);
+  if (tipo === 'dinheiro') {
+    if (!(valor > 0)) return { erro: 'Digite o valor do prêmio em dinheiro' };
+    return { tipo, valor, descricao: 'Dinheiro' };
+  }
+  const descricao = String(p?.descricao || '').trim();
+  if (!descricao) return { erro: 'Digite a descrição do prêmio' };
+  return { tipo, valor: valor > 0 ? valor : null, descricao };
+}
 async function premioDaConta(id, contaId) {
   return (await q(`SELECT p.* FROM premios p JOIN sorteios s ON s.id=p.sorteio_id WHERE p.id=$1 AND s.conta_id=$2`, [parseInt(id) || 0, contaId])).rows[0];
 }
 app.post('/api/adm/sorteios/:id/premios', adm, wrap(async (req, res) => {
   const s = await sorteioDaConta(req.params.id, req.conta.id);
-  const { descricao, valor, imagemId } = req.body || {};
-  if (!descricao) return erro(res, 'Digite a descrição do prêmio');
+  const pr = normPremio(req.body || {});
+  if (pr.erro) return erro(res, pr.erro);
   if (!s || ['finalizado', 'cancelado'].includes(s.status)) return erro(res, 'Sorteio não aceita mais prêmios');
   const o = (await q(`SELECT COALESCE(MAX(ordem),0)+1 AS o FROM premios WHERE sorteio_id=$1`, [s.id])).rows[0].o;
-  await q(`INSERT INTO premios(sorteio_id, ordem, descricao, valor, imagem_id) VALUES($1,$2,$3,$4,$5)`, [s.id, o, descricao, valor ? Number(valor) : null, imagemId || null]);
+  await q(`INSERT INTO premios(sorteio_id, ordem, descricao, valor, tipo, imagem_id) VALUES($1,$2,$3,$4,$5,$6)`, [s.id, o, pr.descricao, pr.valor, pr.tipo, req.body?.imagemId || null]);
   emitirSorteio(s.id);
   ok(res);
 }));
@@ -846,9 +865,13 @@ app.post('/api/adm/sorteios/:id/premios', adm, wrap(async (req, res) => {
 app.put('/api/adm/premios/:id', adm, wrap(async (req, res) => {
   const p = await premioDaConta(req.params.id, req.conta.id);
   if (!p) return erro(res, 'Prêmio não encontrado', 404);
-  const { descricao, valor, imagemId, ordem } = req.body || {};
-  await q(`UPDATE premios SET descricao=COALESCE($1,descricao), valor=$2, imagem_id=$3, ordem=COALESCE($4,ordem) WHERE id=$5`,
-    [descricao || null, valor === '' || valor == null ? null : Number(valor), imagemId === undefined ? p.imagem_id : imagemId || null, ordem ? parseInt(ordem) : null, p.id]);
+  const { imagemId, ordem } = req.body || {};
+  const pr = normPremio(req.body || {});
+  if (pr.erro) return erro(res, pr.erro);
+  // se o prêmio já recebeu acumulado, o valor digitado é a base e o acumulado continua somado
+  const valorFinal = pr.tipo === 'dinheiro' ? pr.valor + Number(p.valor_acumulado || 0) : pr.valor;
+  await q(`UPDATE premios SET descricao=$1, valor=$2, tipo=$3, imagem_id=$4, ordem=COALESCE($5,ordem), valor_acumulado=CASE WHEN $3='dinheiro' THEN valor_acumulado ELSE 0 END WHERE id=$6`,
+    [pr.descricao, valorFinal, pr.tipo, imagemId === undefined ? p.imagem_id : imagemId || null, ordem ? parseInt(ordem) : null, p.id]);
   emitirSorteio(p.sorteio_id);
   ok(res);
 }));
@@ -976,7 +999,7 @@ app.post('/api/adm/sorteios/:id/numero', adm, wrap(async (req, res) => {
     await client.query('COMMIT');
     resultado = {
       numero, tipo, finalizado: resta === 0,
-      premio: { id: premio.id, ordem: premio.ordem, descricao: premio.descricao, valor: premio.valor != null ? Number(premio.valor) : null },
+      premio: { id: premio.id, ordem: premio.ordem, descricao: descPremio(premio), valor: premio.valor != null ? Number(premio.valor) : null },
       ganhador: cart && tipo === 'ganhou' ? { nome: cart.nome, cidade: cart.cidade, telefone: cart.telefone, cartela: nCartela(cart.id), numeros: cart.numeros, jogadorId: cart.jogador_id } : null,
       cartela: cart ? nCartela(cart.id) : null,
     };
@@ -1012,9 +1035,9 @@ app.post('/api/adm/sorteios/:id/acumular', adm, wrap(async (req, res) => {
     await client.query('COMMIT');
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); client.release(); return erro(res, e.message); }
   client.release();
-  io.to('sorteio:' + s0.id).emit('premio_acumulado', { ordem: premio.ordem, descricao: premio.descricao, valor: premio.valor != null ? Number(premio.valor) : null, finalizado: resta === 0 });
+  io.to('sorteio:' + s0.id).emit('premio_acumulado', { ordem: premio.ordem, descricao: descPremio(premio), valor: premio.valor != null ? Number(premio.valor) : null, finalizado: resta === 0 });
   emitirSorteio(s0.id);
-  ok(res, { premio: { ordem: premio.ordem, descricao: premio.descricao }, finalizado: resta === 0 });
+  ok(res, { premio: { ordem: premio.ordem, descricao: descPremio(premio) }, finalizado: resta === 0 });
 }));
 
 app.get('/api/adm/acumulados', adm, wrap(async (req, res) => ok(res, await totalAcumuladoPendente(req.conta.id))));
@@ -1197,7 +1220,7 @@ app.get('/cartaz/:usuario', wrap(async (req, res) => {
   if (!c) return res.status(404).send('Jogo não encontrado');
   const cfg = cfgDe(c);
   const s = (await q(`SELECT * FROM sorteios WHERE conta_id=$1 AND status IN ('aberto','encerrado') ORDER BY data_hora LIMIT 1`, [c.id])).rows[0];
-  const premios = s ? (await q(`SELECT ordem, descricao, valor FROM premios WHERE sorteio_id=$1 ORDER BY ordem`, [s.id])).rows : [];
+  const premios = s ? (await q(`SELECT ordem, descricao, valor, tipo FROM premios WHERE sorteio_id=$1 ORDER BY ordem`, [s.id])).rows.map((p) => ({ ...p, descricao: descPremio(p) })) : [];
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (k) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[k]));
   const brl = (v) => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
   const quando = s ? new Date(s.data_hora).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' às') : '';
