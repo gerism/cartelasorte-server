@@ -824,15 +824,37 @@ app.post('/api/adm/sorteios/:id/status', adm, wrap(async (req, res) => {
   ok(res);
 }));
 
+// apaga um sorteio e tudo dele (compras, cartelas, números, prêmios) e as fotos de prêmio que ficaram sem uso
+async function apagarSorteioTudo(s) {
+  const imgs = (await q(`SELECT imagem_id FROM premios WHERE sorteio_id=$1 AND imagem_id IS NOT NULL`, [s.id])).rows.map((r) => r.imagem_id);
+  // finalizado: o acumulado que ele usou já foi sorteado, não devolve. Cancelado: já devolveu ao cancelar.
+  if (!['finalizado', 'cancelado'].includes(s.status)) await devolverAcumulados(s.id);
+  await q(`DELETE FROM sorteios WHERE id=$1`, [s.id]);
+  for (const id of imgs) {
+    const uso = (await q(`SELECT 1 FROM premios WHERE imagem_id=$1 LIMIT 1`, [id])).rows.length;
+    if (!uso) await q(`DELETE FROM midias WHERE id=$1 AND conta_id=$2`, [id, s.conta_id]).catch(() => {});
+  }
+}
+
 app.delete('/api/adm/sorteios/:id', adm, wrap(async (req, res) => {
   const s = await sorteioDaConta(req.params.id, req.conta.id);
   if (!s) return erro(res, 'Sorteio não encontrado', 404);
-  const n = (await q(`SELECT COUNT(*)::int n FROM compras WHERE sorteio_id=$1 AND status IN ('pago','pendente','pago_atrasado')`, [s.id])).rows[0].n;
-  if (n) return erro(res, 'Este sorteio tem compras. Cancele em vez de apagar.');
-  await devolverAcumulados(s.id);
-  await q(`DELETE FROM sorteios WHERE id=$1`, [s.id]);
+  if (!['finalizado', 'cancelado'].includes(s.status)) {
+    const n = (await q(`SELECT COUNT(*)::int n FROM compras WHERE sorteio_id=$1 AND status IN ('pago','pendente','pago_atrasado')`, [s.id])).rows[0].n;
+    if (n) return erro(res, 'Este sorteio tem compras. Cancele ou finalize antes de apagar.');
+  }
+  await apagarSorteioTudo(s);
   io.to('publico:' + req.conta.id).emit('sorteios_mudou');
   ok(res);
+}));
+
+// limpar de uma vez: finalizados e cancelados (opcional: só os com mais de X dias)
+app.post('/api/adm/sorteios/limpar', adm, wrap(async (req, res) => {
+  const dias = Math.max(0, parseInt(req.body?.dias) || 0);
+  const lista = (await q(`SELECT * FROM sorteios WHERE conta_id=$1 AND status IN ('finalizado','cancelado') AND COALESCE(finalizado_em, data_hora) < NOW() - ($2 || ' days')::interval`, [req.conta.id, String(dias)])).rows;
+  for (const s of lista) await apagarSorteioTudo(s);
+  io.to('publico:' + req.conta.id).emit('sorteios_mudou');
+  ok(res, { apagados: lista.length });
 }));
 
 // prêmios
