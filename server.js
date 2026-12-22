@@ -1125,60 +1125,50 @@ function cookies(req) {
 }
 const donoOk = (req) => !!ADMIN_SENHA && (cookies(req).cs_dono === tokenDono() || req.headers['x-senha'] === ADMIN_SENHA);
 const dono = (req, res, next) => (donoOk(req) ? next() : res.status(401).json({ ok: false, erro: 'Entre de novo no painel' }));
-function telaLoginDono(res, erroMsg) {
-  res.status(erroMsg ? 401 : 200).send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel do dono</title>
-<style>body{font-family:sans-serif;background:#060b2e;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
-form{background:#13226e;border:2px solid #2a4bd8;border-radius:16px;padding:24px;width:90%;max-width:340px;text-align:center}
-input{width:100%;box-sizing:border-box;padding:13px;border-radius:10px;border:1px solid #456;font-size:17px;margin:12px 0}
-button{width:100%;padding:13px;border:0;border-radius:10px;background:#16a34a;color:#fff;font-size:17px;font-weight:bold}.e{color:#ff8a8f;font-weight:bold}</style>
-<form method="post" action="/admin/entrar"><div style="font-size:44px">🔐</div><h2>Painel do dono</h2>
-${erroMsg ? `<p class="e">${erroMsg}</p>` : ''}
-<input type="password" name="senha" placeholder="Senha" autofocus required><button>Entrar</button></form>`);
-}
+// painel do dono (CaTs): página única, trava por senha, instalável
+const DONO_HTML = require('fs').readFileSync(path.join(__dirname, 'dono.html'), 'utf8');
+const cookieDono = (v, idade) => `cs_dono=${v}; Path=/admin; ${idade != null ? 'Max-Age=' + idade + '; ' : ''}HttpOnly; SameSite=Strict${DOMINIO ? '; Secure' : ''}`;
 app.post('/admin/entrar', (req, res) => {
-  if (!ADMIN_SENHA) return telaLoginDono(res, 'Defina a variável ADMIN_SENHA no Railway.');
+  if (!ADMIN_SENHA) return res.json({ ok: false, erro: 'Defina a variável ADMIN_SENHA no Railway.' });
   const ok = String(req.body?.senha || '') === ADMIN_SENHA;
   setTimeout(() => {
-    if (!ok) return telaLoginDono(res, 'Senha incorreta');
-    res.set('Set-Cookie', `cs_dono=${tokenDono()}; Path=/admin; Max-Age=${30 * 86400}; HttpOnly; SameSite=Lax${DOMINIO ? '; Secure' : ''}`);
-    res.redirect('/admin');
+    if (!ok) return res.json({ ok: false, erro: 'Senha incorreta' });
+    res.set('Set-Cookie', cookieDono(tokenDono(), 12 * 3600)); // no máximo 12h; o painel ainda trava ao fechar ou ficar 1 min em segundo plano
+    res.json({ ok: true });
   }, ok ? 0 : 800);
 });
-app.get('/admin/sair', (_, res) => { res.set('Set-Cookie', 'cs_dono=; Path=/admin; Max-Age=0'); res.redirect('/admin'); });
-app.get('/admin', wrap(async (req, res) => {
-  if (!donoOk(req)) return telaLoginDono(res);
+const sairDono = (_, res) => { res.set('Set-Cookie', cookieDono('', 0)); res.json({ ok: true }); };
+app.post('/admin/sair', sairDono);
+app.get('/admin/sair', (_, res) => { res.set('Set-Cookie', cookieDono('', 0)); res.redirect('/admin/'); });
+app.get('/admin/manifest.webmanifest', (_, res) => {
+  res.type('application/manifest+json').send(JSON.stringify({
+    name: 'CaTs — Painel do dono', short_name: 'CaTs', start_url: '/admin/', scope: '/admin/', display: 'standalone',
+    background_color: '#1f4bd8', theme_color: '#1f4bd8',
+    icons: [{ src: '/icones/dono-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icones/dono-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icones/dono-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
+  }));
+});
+app.get('/admin/sw.js', (_, res) => {
+  res.set('Service-Worker-Allowed', '/admin/').type('application/javascript')
+    .send("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>self.clients.claim());self.addEventListener('fetch',()=>{});");
+});
+app.get('/admin/dados', dono, wrap(async (req, res) => {
   const r = await q(`SELECT c.*, (SELECT COUNT(*)::int FROM sorteios WHERE conta_id=c.id) AS n_sorteios,
     (SELECT COALESCE(SUM(valor),0) FROM compras WHERE conta_id=c.id AND status='pago') AS vendido,
     (SELECT COUNT(*)::int FROM jogadores WHERE conta_id=c.id) AS n_jogadores
     FROM contas c ORDER BY c.criado_em DESC LIMIT 1000`);
-  const f = (d) => (d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '-');
-  const sit = (c) => { const s = statusLicenca(c); return c.bloqueado ? '⛔ bloqueado' : s.assinaturaAtiva ? '✅ pago até ' + f(c.pago_ate) : s.emTrial ? '⏳ teste (' + Math.ceil(s.minutosTrialRestantes / 1440) + 'd)' : '🔒 vencido'; };
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
-  res.send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Contas</title>
-  <style>label{font-size:13px;font-weight:bold}label input{display:block;width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:1px solid #456;margin-top:3px;font-size:15px}body{font-family:sans-serif;background:#0b1650;color:#fff;padding:10px;max-width:1000px;margin:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #345;padding:6px;vertical-align:top}
-  button{padding:6px 9px;border:0;border-radius:6px;background:#1f5bff;color:#fff;font-weight:bold;margin:2px}.v{background:#c3101f}.c{background:#555}a{color:#ffc928}</style>
-  <div style="text-align:right"><a href="/admin/sair" style="color:#ff8a8f;font-weight:bold">Sair</a></div>
-  <h2>⚙️ Valores da licença</h2>
-  <div style="background:#13226e;padding:12px;border-radius:10px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 14px">
-  <label>Mensalidade (R$)<input id="d_valor" value="${String(Number(DONO.valorAssinatura).toFixed(2)).replace('.', ',')}"></label>
-  <label>Dias de teste grátis<input id="d_trial" type="number" value="${DONO.trialDias}"></label>
-  <label>Dias que cada pagamento libera<input id="d_dias" type="number" value="${DONO.diasAssinatura}"></label>
-  <label>Sua chave Pix<input id="d_pix" value="${esc(DONO.chavePix)}"></label>
-  <label>Seu WhatsApp (com DDD)<input id="d_wpp" value="${esc(DONO.whatsapp)}"></label>
-  <label>Token Mercado Pago (Pix automático)<input id="d_mp" value="${esc(DONO.mpToken)}" placeholder="APP_USR-..."></label>
-  <div style="grid-column:1/-1"><button onclick="salvarDono()">💾 Salvar valores</button> <span style="font-size:12px;opacity:.8">Vale na hora para todas as contas.</span></div></div>
-  <h2>Contas de ADM (${r.rows.length})</h2>
-  <table><tr><th>Usuário / jogo</th><th>Situação</th><th>Uso</th><th>Criado / visto</th><th></th></tr>
-  ${r.rows.map((c) => `<tr><td><b>${esc(c.usuario)}</b><br>${esc(c.config?.nome || '')}<br><a href="/${esc(c.usuario)}" target="_blank">abrir jogo</a></td>
-  <td>${sit(c)}</td><td>${c.n_sorteios} sorteio(s)<br>${c.n_jogadores} jogador(es)<br>R$ ${Number(c.vendido).toFixed(2)} vendidos</td>
-  <td>${f(c.criado_em)}<br>${f(c.visto_em)}</td>
-  <td><button onclick="p('liberar',${c.id},{dias:30})">+30 dias</button><button class="c" onclick="ns(${c.id})">Nova senha</button>
-  <button class="v" onclick="p('${c.bloqueado ? 'desbloquear' : 'bloquear'}',${c.id})">${c.bloqueado ? 'Desbloquear' : 'Bloquear'}</button></td></tr>`).join('')}</table>
-  <script>var S='';
-  function p(a,id,b){fetch('/admin/contas/'+id+'/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).then(d=>d.ok?location.reload():alert(d.erro))}
-  function salvarDono(){fetch('/admin/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valorAssinatura:d_valor.value.split('.').join('').replace(',','.'),trialDias:d_trial.value,diasAssinatura:d_dias.value,chavePix:d_pix.value,whatsapp:d_wpp.value,mpToken:d_mp.value})}).then(r=>r.json()).then(d=>{if(d.ok){alert('Valores salvos!');location.reload()}else alert(d.erro)})}
-  function ns(id){var s=prompt('Nova senha para essa conta (mínimo 6):');if(s)p('senha',id,{senha:s})}</script>`);
+  const mes = (await q(`SELECT COALESCE(SUM(valor),0) v FROM pagamentos_licenca WHERE status='pago' AND date_trunc('month', criado_em) = date_trunc('month', now())`).catch(() => ({ rows: [{ v: 0 }] }))).rows[0].v;
+  const f = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '-');
+  const contas = r.rows.map((c) => {
+    const s = statusLicenca(c);
+    const situacao = c.bloqueado ? 'bloq' : s.assinaturaAtiva ? 'ok' : s.emTrial ? 'teste' : 'venc';
+    const situacaoTexto = { bloq: '⛔ Bloqueada', ok: '✅ Pago até ' + f(c.pago_ate), teste: '⏳ Teste (' + Math.ceil(s.minutosTrialRestantes / 1440) + 'd)', venc: '🔒 Vencida' }[situacao];
+    return { id: c.id, usuario: c.usuario, nome: c.config?.nome || '', situacao, situacaoTexto, bloqueado: c.bloqueado,
+      sorteios: c.n_sorteios, jogadores: c.n_jogadores, vendido: Number(c.vendido), criadoEm: c.criado_em, vistoEm: c.visto_em };
+  });
+  res.json({ ok: true, contas, recebidoMes: Number(mes), dono: { valorAssinatura: DONO.valorAssinatura, trialDias: DONO.trialDias, diasAssinatura: DONO.diasAssinatura, chavePix: DONO.chavePix, whatsapp: DONO.whatsapp, mpToken: DONO.mpToken } });
 }));
+app.get('/admin', (req, res) => res.set('Cache-Control', 'no-store').type('html').send(DONO_HTML));
 app.post('/admin/config', dono, wrap(async (req, res) => {
   const b = req.body || {};
   const v = parseFloat(String(b.valorAssinatura).replace(',', '.'));
