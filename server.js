@@ -105,68 +105,12 @@ const CONFIG_PADRAO = {
   efiClientId: '', efiClientSecret: '', efiCertBase64: '', efiCertSenha: '', efiChavePix: '', efiSandbox: false,
 };
 const cfgDe = (conta) => ({ ...CONFIG_PADRAO, ...(conta?.config || {}) });
-// regulamento padrão: usado quando o ADM deixa o campo vazio; já sai com os dados e as regras da conta
-function regulamentoPadrao(cfg) {
-  const nome = cfg.nome || 'Cartela da Sorte';
-  const wpp = String(cfg.whatsapp || '').replace(/\D/g, '');
-  const wppTxt = wpp.length >= 10 ? `(${wpp.slice(0, 2)}) ${wpp.slice(2, wpp.length - 4)}-${wpp.slice(-4)}` : '';
-  const pag = cfg.pixModo === 'auto' && gatewayConfigurado(cfg)
-    ? 'O pagamento é confirmado automaticamente assim que o Pix cai, em poucos segundos.'
-    : 'Depois de pagar, toque em "Já paguei". A organização confere o Pix e confirma a sua cartela.';
-  return [
-    `REGULAMENTO – ${nome.toUpperCase()}`,
-    '',
-    '1. A CARTELA',
-    '• Cada cartela tem 4 números de 4 dígitos (de 0000 a 9999).',
-    '• O valor da cartela é o informado em cada sorteio.',
-    '• Você pode escolher os seus números ou usar a Surpresinha, em que o sistema escolhe por você.',
-    '• Cada número só pode ser vendido uma vez por sorteio. Ninguém mais terá o seu número.',
-    `• Cada compra pode ter até ${cfg.maxCartelasCompra} cartelas.`,
-    '',
-    '2. COMPRA E PAGAMENTO',
-    '• O pagamento é feito somente por Pix.',
-    `• Ao escolher os números, eles ficam reservados por ${cfg.reservaMinutos} minutos. Se o Pix não for pago nesse prazo, a reserva é cancelada e os números voltam a ficar livres.`,
-    `• ${pag}`,
-    '• A cartela só participa do sorteio depois do pagamento confirmado. Confira as suas em "Meus Bilhetes".',
-    '',
-    '3. O SORTEIO',
-    '• O sorteio acontece no dia e horário informados no sorteio, ao vivo.',
-    '• Os números são sorteados um por vez. Quem tiver o número sorteado em uma de suas cartelas ganha o prêmio da vez, na ordem: 1º prêmio, 2º prêmio e assim por diante.',
-    '• Se sair um número que não foi vendido, ele é anunciado como "não vendido" e é sorteado outro número.',
-    cfg.permitirMultiplosPremios
-      ? '• Uma mesma cartela pode ganhar mais de um prêmio no mesmo sorteio.'
-      : '• Cada cartela ganha no máximo um prêmio por sorteio. Se sair o número de uma cartela que já ganhou, é sorteado outro número.',
-    '• Os números sorteados e os ganhadores aparecem na hora em "Ao Vivo" e ficam registrados em "Resultados".',
-    '',
-    '4. PRÊMIO ACUMULADO',
-    '• Se um prêmio não tiver ganhador, ele pode acumular para o próximo sorteio.',
-    '• Prêmio em dinheiro acumulado é somado ao prêmio em dinheiro do próximo jogo, até alguém ganhar.',
-    '',
-    '5. ENTREGA DO PRÊMIO',
-    '• O ganhador é avisado pelo telefone ou WhatsApp do cadastro.',
-    '• O prêmio é entregue somente ao titular do cadastro, com conferência do CPF.',
-    '• Prêmio em dinheiro é pago por Pix em chave no nome do ganhador.',
-    '',
-    '6. CADASTRO',
-    '• Para participar é preciso ter 18 anos ou mais.',
-    '• Nome, CPF, telefone, e-mail e cidade precisam ser verdadeiros. Cadastro com dados falsos perde o direito ao prêmio.',
-    '• É permitido apenas um cadastro por CPF.',
-    '',
-    '7. CANCELAMENTO',
-    '• Se um sorteio for cancelado, o valor das cartelas pagas é devolvido por Pix.',
-    '',
-    '8. DÚVIDAS',
-    wppTxt ? `• Fale com a organização pelo WhatsApp ${wppTxt}.` : '• Fale com a organização pelo botão de contato da página.',
-    '',
-    'Ao comprar uma cartela, você declara que leu e concorda com este regulamento.',
-  ].join('\n');
-}
 function configPublica(cfg) {
   return {
     nome: cfg.nome, subtitulo: cfg.subtitulo, cidade: cfg.cidade,
     logo: cfg.logoId ? `/midia/${cfg.logoId}` : null,
     banner: cfg.bannerId ? `/midia/${cfg.bannerId}` : null,
-    corPrincipal: cfg.corPrincipal, whatsapp: cfg.whatsapp, regulamento: String(cfg.regulamento || '').trim() || regulamentoPadrao(cfg),
+    corPrincipal: cfg.corPrincipal, whatsapp: cfg.whatsapp, regulamento: cfg.regulamento,
     reservaMinutos: cfg.reservaMinutos, maxCartelasCompra: cfg.maxCartelasCompra, pacotes: cfg.pacotes,
     pixModo: cfg.pixModo === 'auto' && gatewayConfigurado(cfg) ? 'auto' : 'manual',
     chavePix: cfg.chavePix, nomeRecebedor: cfg.nomeRecebedor,
@@ -734,7 +678,6 @@ app.post('/api/adm/licenca/pagar', adm, wrap(async (req, res) => {
 }));
 
 // ======================= ROTAS DO ADM (dados do jogo) =======================
-app.get('/api/adm/regulamento-padrao', adm, (req, res) => ok(res, { texto: regulamentoPadrao(req.cfg) }));
 app.get('/api/adm/painel', adm, wrap(async (req, res) => {
   const ativos = (await q(`SELECT id FROM sorteios WHERE conta_id=$1 AND status IN ('rascunho','aberto','encerrado','ao_vivo') ORDER BY data_hora`, [req.conta.id])).rows;
   const lista = [];
