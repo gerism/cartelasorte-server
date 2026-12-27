@@ -182,7 +182,8 @@ function desenharContas(){
       '<div class="info">🎟️ ' + c.sorteios + ' sorteio(s) • 👥 ' + c.jogadores + ' jogador(es) • 💵 ' + brl(c.vendido) + ' vendidos<br>' +
       '📅 Criada ' + dt(c.criadoEm) + ' • 👁️ Visto ' + dt(c.vistoEm) + '</div>' +
       '<div class="acoes">' +
-        '<button class="btn vd pq" onclick="acao(\'liberar\',' + c.id + ',{dias:30})">➕ 30 dias</button>' +
+        '<button class="btn vd pq" onclick="pedirDias(\'liberar\',' + c.id + ')">➕ Somar dias</button>' +
+        '<button class="btn pq" onclick="pedirDias(\'definir\',' + c.id + ')">📅 Definir prazo</button>' +
         '<button class="btn br pq" onclick="abrirJogo(\'' + esc(c.usuario) + '\')">🎮 Abrir jogo</button>' +
         '<button class="btn cz pq" onclick="novaSenha(' + c.id + ',\'' + esc(c.usuario) + '\')">🔑 Nova senha</button>' +
         (c.bloqueado ? '<button class="btn pq" onclick="acao(\'desbloquear\',' + c.id + ')">✅ Desbloquear</button>'
@@ -190,11 +191,19 @@ function desenharContas(){
       '</div></div>';
   }).join('') : '<div class="vazio">Nenhuma conta aqui.</div>';
 }
+function pedirDias(modo, id){
+  var txt = modo === 'liberar' ? 'Somar quantos dias ao prazo atual?' : 'Definir o prazo para quantos dias a partir de HOJE? (substitui o prazo atual; 0 = vence agora)';
+  var r = prompt(txt, modo === 'liberar' ? '30' : '60');
+  if (r === null) return;
+  var n = parseFloat(String(r).replace(',', '.'));
+  if (isNaN(n)) return toast('❌ Digite um número');
+  acao(modo, id, { dias: n });
+}
 function abrirJogo(u){ window.open('/' + u, '_blank'); }
 function acao(a, id, corpo){
   api('POST', '/admin/contas/' + id + '/' + a, corpo).then(function(d){
     if (!d.ok) return toast('❌ ' + d.erro);
-    toast(a === 'liberar' ? '✅ +30 dias liberados' : a === 'bloquear' ? '⛔ Conta bloqueada' : a === 'desbloquear' ? '✅ Conta desbloqueada' : '✅ Feito');
+    toast(a === 'liberar' ? '✅ Dias somados' : a === 'definir' ? '✅ Prazo definido' : a === 'bloquear' ? '⛔ Conta bloqueada' : a === 'desbloquear' ? '✅ Conta desbloqueada' : '✅ Feito');
     carregar();
   });
 }

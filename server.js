@@ -1187,7 +1187,19 @@ app.post('/admin/contas/:id/:acao', dono, wrap(async (req, res) => {
   const c = await contaPorId(id);
   if (!c) return res.json({ ok: false, erro: 'Conta não encontrada' });
   const a = req.params.acao;
-  if (a === 'liberar') return res.json({ ok: true, pagoAte: await liberarConta(id, Number(req.body?.dias) || 30) });
+  if (a === 'liberar') {
+    const dias = Number(req.body?.dias);
+    if (!(dias > 0) || dias > 3650) return res.json({ ok: false, erro: 'Dias inválido (use de 1 a 3650)' });
+    return res.json({ ok: true, pagoAte: await liberarConta(id, dias) });
+  }
+  if (a === 'definir') {   // define o prazo exato: hoje + N dias (substitui o que estava; 0 = vence agora)
+    const dias = Number(req.body?.dias);
+    if (!(dias >= 0) || dias > 3650) return res.json({ ok: false, erro: 'Dias inválido (use de 0 a 3650)' });
+    const ate = new Date(Date.now() + dias * 86400000);
+    await q(`UPDATE contas SET pago_ate=$1 WHERE id=$2`, [ate, id]);
+    io.to('adm:' + id).emit('licenca_mudou');
+    return res.json({ ok: true, pagoAte: ate });
+  }
   if (a === 'bloquear' || a === 'desbloquear') { await q(`UPDATE contas SET bloqueado=$1 WHERE id=$2`, [a === 'bloquear', id]); io.to('adm:' + id).emit('licenca_mudou'); return res.json({ ok: true }); }
   if (a === 'senha') {
     const s = String(req.body?.senha || '');
